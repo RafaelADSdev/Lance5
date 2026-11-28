@@ -10,10 +10,21 @@ http:
       rule: "Host(`camp.srv1113578.stayx.cloud`) && PathPrefix(`/auth/v1/`)"
       entryPoints: [websecure]
       service: resenha-draft-auth
-      middlewares: [resenha-draft-auth-prefix, resenha-draft-auth-rate]
+      middlewares: [resenha-draft-auth-local-cors, resenha-draft-auth-prefix, resenha-draft-auth-rate]
       tls:
         certResolver: le
   middlewares:
+    resenha-draft-auth-local-cors:
+      headers:
+        accessControlAllowOriginList:
+          - http://127.0.0.1:4173
+          - http://127.0.0.1:5173
+          - http://localhost:4173
+          - http://localhost:5173
+        accessControlAllowMethods: [GET, POST, PUT, DELETE, OPTIONS]
+        accessControlAllowHeaders: [apikey, authorization, content-type, x-client-info, x-supabase-api-version]
+        accessControlMaxAge: 300
+        addVaryHeader: true
     resenha-draft-auth-prefix:
       stripPrefix:
         prefixes: [/auth/v1]
