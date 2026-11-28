@@ -289,6 +289,10 @@ function getCatalog() {
   return catalogPending;
 }
 
+export function cachedMatchAssets() {
+  return catalogCache?.value;
+}
+
 function metricRecord(source, aliases) {
   return Object.fromEntries(Object.entries(aliases)
     .map(([key, alias]) => [key, number(source?.[alias])])

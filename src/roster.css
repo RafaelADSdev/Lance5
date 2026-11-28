@@ -448,9 +448,31 @@
 .roster-form__error { color: var(--danger); }
 .roster-form__notice { display: flex; align-items: center; gap: 6px; color: var(--accent-bright); }
 .roster-dialog.roster-dialog--opgg {
-  width: min(960px, calc(100% - 28px));
+  --surface: #141f32;
+  --surface-deep: #101a2c;
+  --raised: #1a2a43;
+  --border: #2d405b;
+  --line-strong: #4a6383;
+  --text: #f0f5fd;
+  --muted: #afbed1;
+  --quiet: #a2b0c8;
+  --accent: #80b4ff;
+  --accent-bright: #add0ff;
+  --accent-ink: #09162c;
+  --accent-border: #4d6c9a;
+  --accent-surface: #22395b;
+  --danger: #ffa7ad;
+  --roster-bg: var(--surface-deep);
+  --roster-line: var(--border);
+  --roster-text: var(--text);
+  --roster-accent: var(--accent);
+  --roster-muted: var(--muted);
+  --roster-field: var(--surface);
+  width: min(1220px, calc(100% - 28px));
   padding: 0;
   scroll-padding-block-start: 68px;
+  color: var(--text);
+  color-scheme: dark;
 }
 
 .roster-dialog--opgg .roster-dialog__heading {
@@ -473,25 +495,27 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
-  border: 1px solid var(--arena-line);
-  border-inline-start: 3px solid var(--arena-accent);
+  border: 1px solid var(--line-strong);
+  border-inline-start: 3px solid var(--accent);
   border-radius: var(--radius);
   padding: 18px;
-  background: var(--arena);
-  color: var(--arena-text);
+  background:
+    linear-gradient(118deg, transparent 50%, rgb(90 164 255 / 6%) 50% 57%, transparent 57% 61%, rgb(90 164 255 / 9%) 61%),
+    radial-gradient(ellipse at 2% 0%, #223d61, var(--surface) 75%);
+  color: var(--text);
 }
 
 .roster-profile__player { display: flex; min-width: 0; align-items: center; gap: 14px; }
-.roster-profile__player .roster-avatar { width: 58px; height: 58px; border-color: var(--arena-line); background: var(--arena-raised); color: var(--arena-accent); font-size: 1.5rem; }
+.roster-profile__player .roster-avatar { width: 58px; height: 58px; border-color: var(--line-strong); background: var(--raised); color: var(--accent); font-size: 1.5rem; }
 .roster-profile__name { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
 .roster-profile__name > strong { font: 800 clamp(1.65rem, 3.5vw, 2.35rem)/.95 var(--display); }
-.roster-profile__name > span { color: var(--arena-muted); font-size: .79rem; }
+.roster-profile__name > span { color: var(--muted); font-size: .79rem; }
 .roster-profile__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
-.roster-profile__actions .roster-lane { min-height: 30px; gap: 6px; border-color: var(--arena-line); padding-inline: 8px; background: var(--arena-raised); color: var(--arena-text); }
-.roster-profile__link { min-height: 44px; padding-inline: 11px; border-color: var(--arena-line); background: transparent; color: var(--arena-text); font-size: .78rem; }
-.roster-profile__link:hover { border-color: var(--arena-accent); background: var(--arena-raised); color: var(--arena-text); }
-.roster-profile__link:focus-visible { outline-color: var(--arena-accent); }
-.roster-profile__link > svg { color: var(--arena-accent); }
+.roster-profile__actions .roster-lane { min-height: 30px; gap: 6px; border-color: var(--line-strong); padding-inline: 8px; background: var(--raised); color: var(--text); }
+.roster-profile__link { min-height: 44px; padding-inline: 11px; border-color: var(--line-strong); background: var(--surface); color: var(--text); font-size: .78rem; }
+.roster-profile__link:hover { border-color: var(--accent); background: var(--raised); color: var(--text); }
+.roster-profile__link:focus-visible { outline-color: var(--accent); }
+.roster-profile__link > svg { color: var(--accent); }
 
 .roster-spinner { animation: roster-spin 700ms linear infinite; }
 

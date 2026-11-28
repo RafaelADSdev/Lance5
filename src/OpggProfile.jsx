@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Activity, BarChart3, ChevronDown, CircleAlert, Clock3, History, LoaderCircle, Shield, Swords, Trophy } from 'lucide-react';
 import { LaneIcon, lanes } from './lanes.jsx';
+import { OpggChampions } from './OpggChampions.jsx';
+import { OpggMatchDetails } from './OpggMatchDetails.jsx';
 import './opgg-profile.css';
 
 const tabs = [
@@ -30,6 +32,7 @@ const maps = { SUMMONERS_RIFT: 'Summoner’s Rift', HOWLING_ABYSS: 'Howling Abys
 const numeric = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 const dates = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeZone: 'America/Sao_Paulo' });
 const dateTimes = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
+const matchHours = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 const hasValue = (value) => value !== null && value !== undefined && value !== '';
 const number = (value) => hasValue(value) ? numeric.format(value) : '—';
 const percent = (value) => hasValue(value) ? `${number(value)}%` : '—';
@@ -45,12 +48,6 @@ function dateLabel(value, formatter = dates) {
 function matchTime(seconds) {
   if (!hasValue(seconds)) return '—';
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
-}
-
-function totalTime(seconds) {
-  if (!hasValue(seconds)) return undefined;
-  const minutes = Math.floor(seconds / 60);
-  return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;
 }
 
 function scoreLine({ kills, deaths, assists } = {}) {
@@ -84,6 +81,7 @@ function useProfile(endpoint, headers) {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (!endpoint) return;
     const controller = new AbortController();
     getProfile(endpoint, headers, controller.signal).then((data) => {
       if (!controller.signal.aborted) setResult({ endpoint, attempt, data });
@@ -118,7 +116,7 @@ function EmptySection({ children }) {
 
 function GameImage({ source, className = '' }) {
   const [failed, setFailed] = useState(false);
-  if (!source || failed) return null;
+  if (!source || failed) return <span className="opgg-art-empty"><Shield size={14} aria-hidden="true" /></span>;
   return <img className={className} src={source} width="32" height="32" loading="lazy" referrerPolicy="no-referrer" alt="" onError={() => setFailed(true)} />;
 }
 
@@ -144,11 +142,6 @@ function winLossMetrics({ wins, losses }) {
 function winRateTone({ winRate, games }) {
   if (!Number.isFinite(winRate) || winRate === 50 || games === 0) return undefined;
   return winRate > 50 ? 'opgg-win' : 'opgg-loss';
-}
-
-function winRateMetric(result) {
-  const rate = hasValue(result.winRate) ? percent(result.winRate) : undefined;
-  return ['Taxa de vitória', rate, winRateTone(result)];
 }
 
 function RankCard({ item }) {
@@ -235,236 +228,166 @@ function LadderHistory({ history }) {
   );
 }
 
-function Overview({ data }) {
-  const ranked = data.ranked ?? (hasValue(data.rank) ? [{ ...data, queue: 'SOLORANKED' }] : []);
-  const updated = dateLabel(data.updatedAt, dateTimes);
-  const metadata = [['Nível', data.level], ['Posição no ranking', data.ladder?.rank], ['Jogadores no ranking', data.ladder?.total]];
+function HistoryChart({ history }) {
+  const ordered = history
+    .map((entry) => ({ ...entry, stamp: Date.parse(entry.date) }))
+    .filter(({ stamp }) => Number.isFinite(stamp))
+    .sort((first, last) => first.stamp - last.stamp);
+  const progression = ordered.filter(({ elo }) => Number.isFinite(elo));
+  const rank = ordered.at(-1)?.rank;
+  const lastDifferentRank = ordered.findLastIndex((entry) => entry.rank && entry.rank !== rank);
+  const sameRank = ordered.slice(lastDifferentRank + 1).filter((entry) => rank && entry.rank === rank && Number.isFinite(entry.lp));
+  const points = progression.length >= 2 ? progression : sameRank;
+  if (points.length < 2) return null;
+
+  const field = progression.length >= 2 ? 'elo' : 'lp';
+  const first = points[0];
+  const last = points.at(-1);
+  const timespan = last.stamp - first.stamp;
+  const values = points.map((point) => point[field]);
+  const min = Math.min(...values);
+  const range = Math.max(...values) - min;
+  const coordinates = points.map((point, index) => [
+    timespan ? (point.stamp - first.stamp) / timespan * 100 : index / (points.length - 1) * 100,
+    range ? 86 - (point[field] - min) / range * 72 : 50,
+  ]);
+  const shape = coordinates.map(([x, y]) => x + '% ' + y + '%');
+  const edge = [...coordinates].reverse().map(([x, y]) => x + '% ' + (y + 2) + '%');
+  const label = 'Progressão ranqueada de ' + dateLabel(first.date) + ' a ' + dateLabel(last.date)
+    + '. Registro inicial: ' + rankLabel(first) + '. Registro final: ' + rankLabel(last) + '.';
+
   return (
-    <div className="opgg-content">
-      {(updated || metadata.some(([, value]) => hasValue(value))) && (
-        <div className="opgg-overview-meta">
-          <Metrics values={metadata} />
-          {updated && <p>Dados de {updated}</p>}
-        </div>
-      )}
-      {ranked.length ? <div className="opgg-ranked">{ranked.map((item, index) => <RankCard key={item.queue ?? index} item={item} />)}</div>
-        : <EmptySection>O OP.GG não retornou dados das filas ranqueadas.</EmptySection>}
-      <SeasonHistory seasons={data.seasons ?? []} />
-      <LadderHistory history={data.lpHistory ?? []} />
+    <div className="opgg-progression">
+      <div className="opgg-progression__head">
+        <strong>Progressão ranqueada</strong><span>{rankLabel(last)}</span>
+      </div>
+      <div className="opgg-progression__chart" role="img" aria-label={label}>
+        <div className="opgg-progression__fill" style={{ clipPath: 'polygon(' + [...shape, '100% 100%', '0 100%'].join(',') + ')' }} />
+        <div className="opgg-progression__line" style={{ clipPath: 'polygon(' + [...shape, ...edge].join(',') + ')' }} />
+      </div>
+      <div className="opgg-progression__dates"><span>{dateLabel(first.date)}</span><span>{dateLabel(last.date)}</span></div>
     </div>
   );
 }
 
-const championExtra = [
-  ['Abates', 'kills'], ['Mortes', 'deaths'], ['Assistências', 'assists'], ['Farm', 'cs'],
-  ['Farm na rota', 'laneCs'], ['Farm na selva', 'jungleCs'], ['Ouro', 'gold'],
-  ['Dano a campeões', 'damage'], ['Dano recebido', 'damageTaken'], ['Cura', 'healing'], ['Pontuação de visão', 'vision'],
-  ['Sentinelas posicionadas', 'wards'], ['Sentinelas compradas', 'boughtWards'], ['OP Score médio', 'opScore'],
-  ['MVP', 'mvp'], ['ACE', 'ace'], ['Double kills', 'doubleKills'], ['Triple kills', 'tripleKills'],
-  ['Quadra kills', 'quadraKills'], ['Penta kills', 'pentaKills'],
-];
+function RecentChampions({ matches }) {
+  const records = new Map();
+  for (const match of matches) {
+    const player = match.player;
+    const key = player?.championId ?? player?.champion;
+    if (!key) continue;
+    const record = records.get(key) ?? { player, games: 0, wins: 0, losses: 0 };
+    const outcome = gameResult(player.result).className;
+    record.games++;
+    if (outcome === 'opgg-win') record.wins++;
+    if (outcome === 'opgg-loss') record.losses++;
+    records.set(key, record);
+  }
+  const leaders = [...records.entries()].sort((left, right) => right[1].games - left[1].games).slice(0, 4);
+  if (!leaders.length) return null;
 
-const championAdvanced = [
-  ['Distribuição de dano', 'damageShare'], ['Participação no dano', 'damageParticipation'], ['Participação nos abates', 'killParticipation'],
-  ['Vantagem na rota', 'laneLead'], ['Pontuação na rota', 'laneScore'], ['Partidas com pontuação de rota', 'laneScoreCount'], ['Posição no OP Score', 'opScoreRank'],
-  ['Sentinelas destruídas', 'wardsDestroyed'], ['Partidas com double kill', 'doubleKillGames'], ['Partidas com triple kill', 'tripleKillGames'],
-  ['Partidas com quadra kill', 'quadraKillGames'], ['Partidas com penta kill', 'pentaKillGames'],
-  ['Pontuação de controle', 'crowdControl'], ['Tempo de controle de grupo', 'crowdControlTime'], ['Abates após controle', 'takedownsAfterControl'],
-  ['Dano físico a campeões', 'physicalDamage'], ['Dano mágico a campeões', 'magicDamage'], ['Dano verdadeiro a campeões', 'trueDamage'],
-  ['Dano mitigado', 'mitigatedDamage'], ['Cura a aliados', 'healingAllies'], ['Escudos a aliados', 'shieldingAllies'],
-  ['Dano a estruturas', 'damageToBuildings'], ['Dano a objetivos', 'damageToObjectives'], ['Dano a torres', 'damageToTurrets'],
-  ['Torres', 'towers'], ['Inibidores', 'inhibitors'], ['Placas de torre', 'turretPlates'], ['Abates solo', 'soloKills'],
-  ['Farm na selva inimiga', 'enemyJungleCs'], ['Primeiros aronguejos', 'firstScuttleCrabs'], ['Roubos de objetivo', 'objectiveSteals'],
-  ['Monstros épicos perto do caçador inimigo', 'epicMonsterKills'], ['Roubos de monstro épico sem Golpear', 'epicMonsterStealsWithoutSmite'],
-];
-
-function Champion({ champion }) {
-  const stats = championExtra.map(([label, key]) => [label, champion[key]]);
-  stats.push(['Tempo jogado', totalTime(champion.timePlayedSeconds)]);
-  const advanced = championAdvanced.map(([label, key]) => [label, champion.metrics?.[key]]).filter(([, value]) => hasValue(value));
-  const expandable = advanced.length || stats.some(([, value]) => hasValue(value));
-  const overview = (
-    <>
-      <span className="opgg-identity"><GameImage source={champion.image} /><strong className="opgg-row-name">{champion.name || `Campeão ${champion.id}`}</strong></span>
-      <Metrics values={[['Partidas', champion.games], ...winLossMetrics(champion), winRateMetric(champion), ['KDA', champion.kda]]} />
-    </>
-  );
-
-  if (!expandable) return <li className="opgg-champion opgg-champion--static">{overview}</li>;
   return (
-    <li className="opgg-champion">
-      <details className="opgg-fold">
-        <summary>{overview}<ChevronDown size={16} className="opgg-caret" aria-hidden="true" /></summary>
-        <div className="opgg-champion-detail">
-          <Metrics values={stats} />
-          {!!advanced.length && <><h4>Métricas adicionais</h4><Metrics values={advanced} /></>}
-        </div>
-      </details>
-    </li>
-  );
-}
-
-function Champions({ data }) {
-  const champions = data.champions ?? [];
-  if (!champions.length) return <EmptySection>Nenhuma estatística de campeão disponível nesta temporada.</EmptySection>;
-  const heading = data.year ? `Campeões em ${data.year}` : 'Campeões na temporada';
-  return (
-    <section className="opgg-content opgg-section">
-      <h3><Shield size={17} aria-hidden="true" /> {heading}{data.queue && <span>{queueName(data.queue)}</span>}</h3>
-      {data.summary && (
-        <Metrics className="opgg-metrics--summary" values={[['Partidas', data.summary.games], ...winLossMetrics(data.summary), winRateMetric(data.summary)]} />
-      )}
-      <ul className="opgg-list" aria-label="Estatísticas por campeão">{champions.map((champion) => <Champion key={champion.id ?? champion.name} champion={champion} />)}</ul>
+    <section className="opgg-section opgg-recent-champs">
+      <h3><Shield size={16} aria-hidden="true" /> Campeões recentes</h3>
+      <ul>
+        {leaders.map(([key, { player, games, wins, losses }]) => {
+          const decided = wins + losses;
+          const winRate = decided ? Math.round(wins / decided * 100) : undefined;
+          return (
+            <li key={key}>
+              <span className="opgg-identity"><GameImage source={player.championImage} /><strong>{player.champion ?? 'Campeão ' + key}</strong></span>
+              <span>{games} {games === 1 ? 'partida' : 'partidas'}</span>
+              {hasValue(winRate) && <strong className={winRateTone({ winRate, games: decided })}>{percent(winRate)}</strong>}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
 
-const combat = [
-  ['KDA', 'kda'], ['Nível do campeão', 'championLevel'], ['Farm', 'cs'], ['Farm na rota', 'laneCs'], ['Farm na selva', 'jungleCs'],
-  ['Farm na selva inimiga', 'enemyJungleCs'], ['Farm na própria selva', 'teamJungleCs'],
-  ['Ouro', 'gold'], ['Dano a campeões', 'damage'], ['Dano recebido', 'damageTaken'], ['Cura', 'healing'],
-  ['Sentinelas', 'wards'], ['Sentinelas compradas', 'boughtWards'], ['Maior crítico', 'largestCrit'],
-  ['Maior sequência de abates', 'largestKillingSpree'], ['Maior multiabate', 'largestMultiKill'],
-  ['OP Score', 'opScore'], ['Posição no OP Score', 'opScoreRank'],
-];
-
-const objectives = [
-  ['Abates', 'kills'], ['Ouro', 'gold'], ['Torres', 'towers'], ['Dragões', 'dragons'], ['Barões', 'barons'],
-  ['Arautos', 'heralds'], ['Inibidores', 'inhibitors'], ['Atakhan', 'atakhan'], ['Vastilarvas', 'voidGrubs'],
-];
-
-function combatValues(player) {
-  return [...combat.map(([label, key]) => [label, player[key]]),
-    ['Tempo de controle de grupo', hasValue(player.crowdControlTime) ? `${number(player.crowdControlTime)} s` : undefined]];
-}
-
-function itemName(item, fallback) {
-  if (typeof item === 'string') return item;
-  const id = item?.id ?? item;
-  return item?.name || (Number.isInteger(id) && id > 0 ? `${fallback} ${id}` : undefined);
-}
-
-function ItemList({ label, items, fallback = 'Item' }) {
-  const available = (items ?? []).map((item) => ({ name: itemName(item, fallback), image: item?.image })).filter((item) => item.name);
-  if (!available.length) return null;
+function Dashboard({ overview, recent, endpoint, headers, onViewAll }) {
+  const data = overview.data;
+  const history = data?.lpHistory ?? [];
+  const ranked = data?.ranked ?? (hasValue(data?.rank) ? [{ ...data, queue: 'SOLORANKED' }] : []);
+  const updated = dateLabel(data?.updatedAt, dateTimes);
+  const metadata = [['Nível', data?.level], ['Posição no ranking', data?.ladder?.rank], ['Jogadores no ranking', data?.ladder?.total]];
   return (
-    <div className="opgg-items">
-      <span>{label}</span>
-      <ul>{available.map(({ image, name }, index) => <li key={index}><GameImage source={image} /><span>{name}</span></li>)}</ul>
+    <div className="opgg-dashboard">
+      <div className="opgg-dashboard__aside">
+        {data ? (
+          <>
+            {ranked.length ? <div className="opgg-ranked">{ranked.map((item, index) => <RankCard key={item.queue ?? index} item={item} />)}</div>
+              : <EmptySection>O OP.GG não retornou dados das filas ranqueadas.</EmptySection>}
+            <HistoryChart history={history} />
+            <LadderHistory history={history} />
+            {(updated || metadata.some(([, value]) => hasValue(value))) && (
+              <div className="opgg-overview-meta">
+                <Metrics values={metadata} />
+                {updated && <p>Dados de {updated}</p>}
+              </div>
+            )}
+          </>
+        ) : <SectionState {...overview} message="Consultando o elo…" />}
+      </div>
+      <div className="opgg-dashboard__feed">
+        {recent.data ? <Matches data={recent.data} endpoint={endpoint} headers={headers} onViewAll={onViewAll} />
+          : <SectionState {...recent} message="Consultando as partidas…" />}
+      </div>
+      {!!recent.data?.matches?.length && (
+        <div className="opgg-dashboard__champions"><RecentChampions matches={recent.data.matches} /></div>
+      )}
+      {!!data?.seasons?.length && <div className="opgg-dashboard__seasons"><SeasonHistory seasons={data.seasons} /></div>}
     </div>
   );
 }
 
-function ScoreTimeline({ timeline }) {
-  if (!timeline?.length) return null;
-  return (
-    <details className="opgg-fold opgg-timeline">
-      <summary><span><BarChart3 size={16} aria-hidden="true" /> OP Score ao longo da partida</span><ChevronDown size={15} className="opgg-caret" aria-hidden="true" /></summary>
-      <div className="opgg-table-scroll">
-        <table className="opgg-table">
-          <thead><tr><th scope="col">Tempo</th><th scope="col">OP Score</th></tr></thead>
-          <tbody>{timeline.map((entry, index) => <tr key={`${entry.second}-${index}`}><th scope="row">{matchTime(entry.second)}</th><td>{number(entry.score)}</td></tr>)}</tbody>
-        </table>
-      </div>
-    </details>
-  );
-}
-
-function PlayerLoadout({ player }) {
-  const runeData = player.runes;
-  const runes = [...new Set([runeData?.primary, runeData?.primaryPage, runeData?.secondaryPage])];
-  return (
-    <>
-      <ItemList label="Itens" items={player.items} />
-      <ItemList label="Item de função" items={[player.roleBoundItemAsset ?? player.roleBoundItem]} />
-      <ItemList label="Feitiços" items={player.spellAssets ?? player.spells} fallback="Feitiço" />
-      <ItemList label="Runas" items={player.runeAssets ?? runes} fallback="Runa" />
-    </>
-  );
-}
-
-function PlayerLine({ player }) {
-  const values = combatValues(player);
-  const name = player.riotId || player.champion || `Campeão ${player.championId ?? '—'}`;
-  return (
-    <li className={player.isTarget ? 'opgg-player-score opgg-player-score--focus' : 'opgg-player-score'}>
-      <details className="opgg-fold">
-        <summary>
-          <span className="opgg-identity"><GameImage source={player.championImage} /><span className="opgg-played"><strong className="opgg-row-name">{name}</strong>{player.champion && player.champion !== name && <small>{player.champion}</small>}</span></span>
-          <strong className="opgg-scoreline">{scoreLine(player)}</strong>
-          <ChevronDown size={14} className="opgg-caret" aria-hidden="true" />
-        </summary>
-        <div className="opgg-player-extra">
-          <Metrics values={values} />
-          <PlayerLoadout player={player} />
-          {!values.some(([, value]) => hasValue(value)) && !player.items?.length && !player.spells?.length && !player.runes && <EmptySection>Detalhes individuais indisponíveis.</EmptySection>}
-        </div>
-      </details>
-    </li>
-  );
-}
-
-function Scoreboard({ team }) {
-  const key = String(team.key ?? '').toUpperCase();
-  const name = ['BLUE', '100', 'BLUE_TEAM'].includes(key) ? 'Time azul' : ['RED', '200', 'RED_TEAM'].includes(key) ? 'Time vermelho' : 'Time';
-  return (
-    <article className="opgg-team">
-      <header><h5>{name}</h5>{typeof team.win === 'boolean' && (
-        <span className={`opgg-result-badge ${team.win ? 'opgg-win' : 'opgg-loss'}`}>{team.win ? 'Vitória' : 'Derrota'}</span>
-      )}</header>
-      <Metrics values={[...objectives.map(([label, field]) => [label, team[field]]), ['Primeiro abate', team.firstBlood === true ? 'Sim' : team.firstBlood === false ? 'Não' : undefined]]} />
-      <ItemList label="Banimentos" items={team.bans} fallback="Campeão" />
-      {!!team.players?.length && <ul className="opgg-list">{team.players.map((player, index) => <PlayerLine key={player.riotId || player.championId || index} player={player} />)}</ul>}
-    </article>
-  );
-}
-
-function MatchDetails({ endpoint, headers }) {
+function MatchDetails({ endpoint, headers, player }) {
   const { data, error, retry } = useProfile(endpoint, headers);
   if (!data) return <SectionState error={error} retry={retry} message="Consultando o placar…" />;
-  const match = data.match;
-  if (!match?.teams?.length) return <EmptySection>O placar detalhado está indisponível para esta partida.</EmptySection>;
-
-  return (
-    <div className="opgg-match-detail">
-      <h4 className="opgg-match-detail__heading">Placar da partida</h4>
-      {match.focusError && <p className="opgg-subdued">A identificação do jogador está indisponível neste placar.</p>}
-      <div className="opgg-team-grid">{match.teams.map((team, index) => <Scoreboard key={team.key ?? index} team={team} />)}</div>
-    </div>
-  );
+  return <OpggMatchDetails data={data} player={player} />;
 }
 
 function MatchRow({ match, result, endpoint, headers }) {
   const [requested, setRequested] = useState(false);
   const player = match.player ?? {};
-  const date = dateLabel(match.createdAt, dateTimes);
+  const hour = dateLabel(match.createdAt, matchHours);
   const position = positions[String(player.position ?? '').toUpperCase()];
+  const items = (player.items ?? []).filter((item) => item?.image);
   const detailQuery = new URLSearchParams({ view: 'match', gameId: match.id ?? '', createdAt: match.createdAt ?? '' });
   const summary = (
     <>
       <span className="opgg-identity opgg-game-champion">
         <span className="opgg-game-portrait"><GameImage source={player.championImage} /></span>
         <span className="opgg-played">
-          <strong>{player.champion ?? (player.championId ? `Campeão ${player.championId}` : 'Campeão indisponível')}</strong>
+          <strong>{player.champion ?? (player.championId ? 'Campeão ' + player.championId : 'Campeão indisponível')}</strong>
           {position && <small className="opgg-position"><LaneIcon lane={position} /> {lanes[position]}</small>}
         </span>
       </span>
       <span className="opgg-game-context">
         <span>{queueName(match.queue)}</span>
-        {date && <time dateTime={new Date(match.createdAt).toISOString()}>{date}</time>}
-      </span>
-      <span className="opgg-game-numbers">
-        <span className="opgg-game-kda">
-          <span className="opgg-game-kda__label" aria-hidden="true">KDA</span>
-          <span className="opgg-sr-only">Abates, mortes e assistências </span>
-          <strong className="opgg-scoreline">{scoreLine(player)}</strong>
-        </span>
         <span className="opgg-game-duration">
-          <span className="opgg-sr-only">Duração </span>
-          <Clock3 size={13} aria-hidden="true" /> {matchTime(match.durationSeconds)}
+          <Clock3 size={12} aria-hidden="true" /> <span className="opgg-sr-only">Duração </span>{matchTime(match.durationSeconds)}
+          {hour && <time dateTime={new Date(match.createdAt).toISOString()}> · {hour}</time>}
         </span>
       </span>
-      <span className="opgg-game-result"><strong className={`opgg-result-badge ${result.className}`}>{result.label}</strong></span>
+      <span className="opgg-game-kda">
+        <span className="opgg-sr-only">Abates, mortes e assistências </span>
+        <strong className="opgg-scoreline">{scoreLine(player)}</strong>
+        {hasValue(player.kda) && <small>{number(player.kda)} KDA</small>}
+      </span>
+      <span className="opgg-game-build">
+        {items.map((item, index) => (
+          <span key={item.id + '-' + index} title={item.name ?? 'Item ' + item.id}>
+            <img src={item.image} alt={item.name ?? 'Item ' + item.id} width="21" height="21" loading="lazy" referrerPolicy="no-referrer" />
+          </span>
+        ))}
+      </span>
+      <span className="opgg-game-score">
+        {hasValue(player.opScore) && <strong>{number(player.opScore)} <abbr title="OP Score">OP</abbr></strong>}
+        {hasValue(player.opScoreRank) && <small>{number(player.opScoreRank)}º no placar</small>}
+      </span>
+      <span className="opgg-game-result"><strong className={'opgg-result-badge ' + result.className}>{result.label}</strong></span>
     </>
   );
 
@@ -479,54 +402,110 @@ function MatchRow({ match, result, endpoint, headers }) {
           {summary}
           <span className="opgg-game-expand"><ChevronDown size={16} className="opgg-caret" aria-hidden="true" /></span>
         </summary>
-        <div className="opgg-game-extra">
-          <Metrics values={[[ 'Elo médio', match.averageRank ], ['Mapa', match.map && (maps[match.map] ?? readableCode(match.map))], ...combatValues(player)]} />
-          <PlayerLoadout player={player} />
-          <ScoreTimeline timeline={player.opScoreTimeline} />
-          {requested && <MatchDetails endpoint={`${endpoint}?${detailQuery}`} headers={headers} />}
-        </div>
+        {requested && (
+          <div className="opgg-game-extra">
+            <Metrics values={[[ 'Elo médio', match.averageRank ], ['Mapa', match.map && (maps[match.map] ?? readableCode(match.map))]]} />
+            <MatchDetails endpoint={endpoint + '?' + detailQuery} headers={headers} player={player} />
+          </div>
+        )}
       </details>
     </li>
   );
 }
 
-function Matches({ data, endpoint, headers }) {
-  const matches = (data.matches ?? []).map((match) => ({ match, result: gameResult(match.player?.result) }));
-  if (!matches.length) return <EmptySection>Nenhuma partida recente disponível no OP.GG.</EmptySection>;
+function RecentRecord({ matches }) {
   const wins = matches.filter(({ result }) => result.className === 'opgg-win').length;
   const losses = matches.filter(({ result }) => result.className === 'opgg-loss').length;
   const decided = wins + losses;
   const winRate = decided ? Math.round(wins / decided * 100) : undefined;
+  const combat = { kills: 0, deaths: 0, assists: 0, count: 0 };
+  for (const { match: { player }, result } of matches) {
+    if (!result.className || !player || ![player.kills, player.deaths, player.assists].every(Number.isFinite)) continue;
+    combat.kills += player.kills;
+    combat.deaths += player.deaths;
+    combat.assists += player.assists;
+    combat.count++;
+  }
+  const kda = combat.count ? (combat.kills + combat.assists) / Math.max(1, combat.deaths) : undefined;
 
   return (
-    <section className="opgg-section opgg-matches">
-      <header className="opgg-match-heading">
-        <div>
-          <h3><Swords size={19} aria-hidden="true" /> Partidas recentes</h3>
-          <p>{number(matches.length)} {matches.length === 1 ? 'partida no histórico' : 'partidas no histórico'}</p>
-        </div>
-        {decided > 0 && <Metrics className="opgg-match-record" values={[...winLossMetrics({ wins, losses }), winRateMetric({ winRate, games: decided })]} />}
-      </header>
-      <div className="opgg-match-table">
-        <div className="opgg-match-columns" aria-hidden="true">
-          <span>Campeão</span><span>Fila e data</span><span>KDA</span><span>Duração</span><span>Resultado</span>
-        </div>
-        <ul className="opgg-match-list" aria-label="Partidas recentes">
-          {matches.map(({ match, result }, index) => (
-            <MatchRow key={match.id ?? index} match={match} result={result} endpoint={endpoint} headers={headers} />
-          ))}
-        </ul>
+    <header className="opgg-match-heading">
+      <div className="opgg-match-heading__title">
+        <h3><Swords size={19} aria-hidden="true" /> Partidas recentes</h3>
+        <span>{number(matches.length)} no histórico</span>
       </div>
-    </section>
+      {decided > 0 && (
+        <div className="opgg-match-heading__body">
+          <div className="opgg-match-form">
+            <strong className={winRateTone({ winRate, games: decided })}>{percent(winRate)}</strong>
+            <div><span>Taxa de vitória</span>
+              <div className="opgg-match-form__track" aria-hidden="true">
+                {[...matches].reverse().map(({ result }, index) => <i key={index} className={result.className} />)}
+              </div>
+            </div>
+          </div>
+          <Metrics className="opgg-match-record" values={[...winLossMetrics({ wins, losses }), ['KDA geral', kda]]} />
+        </div>
+      )}
+    </header>
   );
 }
 
-function ProfilePanel({ view, endpoint, headers }) {
-  const { data, error, retry } = useProfile(`${endpoint}?view=${view}`, headers);
-  if (!data) return <SectionState error={error} retry={retry} message="Consultando o OP.GG…" />;
-  if (view === 'champions') return <Champions data={data} />;
-  if (view === 'matches') return <Matches data={data} endpoint={endpoint} headers={headers} />;
-  return <Overview data={data} />;
+function Matches({ data, endpoint, headers, onViewAll }) {
+  const [queue, setQueue] = useState('');
+  const [outcome, setOutcome] = useState('');
+  const filterId = useId();
+  const matches = (data.matches ?? []).map((match) => ({ match, result: gameResult(match.player?.result) }));
+  if (!matches.length) return <EmptySection>Nenhuma partida recente disponível no OP.GG.</EmptySection>;
+  const queues = new Set(matches.map(({ match }) => queueName(match.queue)));
+  const listed = onViewAll ? matches.slice(0, 6) : matches.filter(({ match, result }) => (
+    (!queue || queueName(match.queue) === queue) && (!outcome || result.className === outcome)
+  ));
+  const days = new Map();
+  for (const record of listed) {
+    const label = dateLabel(record.match.createdAt) || 'Data indisponível';
+    if (!days.has(label)) days.set(label, []);
+    days.get(label).push(record);
+  }
+
+  return (
+    <section className="opgg-section opgg-matches">
+      <RecentRecord matches={matches} />
+      {!onViewAll && (
+        <div className="opgg-match-filters">
+          <div>
+            <label htmlFor={filterId + '-queue'}>Fila</label>
+            <select id={filterId + '-queue'} value={queue} onChange={(event) => setQueue(event.target.value)}>
+              <option value="">Todas</option>
+              {[...queues].map((name) => <option key={name}>{name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor={filterId + '-result'}>Resultado</label>
+            <select id={filterId + '-result'} value={outcome} onChange={(event) => setOutcome(event.target.value)}>
+              <option value="">Todos</option>
+              <option value="opgg-win">Vitória</option>
+              <option value="opgg-loss">Derrota</option>
+            </select>
+          </div>
+        </div>
+      )}
+      {[...days].map(([day, records]) => (
+        <div className="opgg-match-day" key={day}>
+          <h4>{day}</h4>
+          <div className="opgg-match-table">
+            <ul className="opgg-match-list" aria-label={'Partidas de ' + day}>
+              {records.map(({ match, result }, index) => (
+                <MatchRow key={match.id ?? index} match={match} result={result} endpoint={endpoint} headers={headers} />
+              ))}
+            </ul>
+          </div>
+        </div>
+      ))}
+      {!days.size && <EmptySection>Nenhuma partida corresponde aos filtros.</EmptySection>}
+      {onViewAll && matches.length > listed.length && <button type="button" className="opgg-retry opgg-match-more" onClick={onViewAll}>Ver todas as partidas</button>}
+    </section>
+  );
 }
 
 export function OpggProfile({ roomId, player, headers }) {
@@ -535,6 +514,15 @@ export function OpggProfile({ roomId, player, headers }) {
   const tabId = useId();
   const buttons = useRef([]);
   const endpoint = `/api/rooms/${encodeURIComponent(roomId)}/players/${encodeURIComponent(player.id)}/opgg`;
+
+  const overview = useProfile(endpoint + '?view=overview', headers);
+  const recent = useProfile(endpoint + '?view=matches', headers);
+  const champions = useProfile(visited.has('champions') ? endpoint + '?view=champions' : null, headers);
+
+  function viewAll() {
+    activate('matches');
+    buttons.current[2]?.focus();
+  }
 
   function activate(id) {
     setActive(id);
@@ -567,7 +555,13 @@ export function OpggProfile({ roomId, player, headers }) {
       </div>
       {tabs.map(({ id }) => (
         <div key={id} id={`${tabId}-${id}-panel`} role="tabpanel" className="opgg-panel" aria-labelledby={`${tabId}-${id}`} hidden={active !== id} tabIndex={0}>
-          {visited.has(id) && <ProfilePanel key={`${endpoint}/${id}`} view={id} endpoint={endpoint} headers={headers} />}
+          {id === 'overview' && <Dashboard overview={overview} recent={recent} endpoint={endpoint} headers={headers} onViewAll={viewAll} />}
+          {id === 'champions' && visited.has(id) && (champions.data
+            ? <OpggChampions data={champions.data} matches={recent.data?.matches} endpoint={endpoint} headers={headers} />
+            : <SectionState {...champions} message="Consultando os campeões…" />)}
+          {id === 'matches' && visited.has(id) && (recent.data
+            ? <Matches data={recent.data} endpoint={endpoint} headers={headers} />
+            : <SectionState {...recent} message="Consultando as partidas…" />)}
         </div>
       ))}
     </div>

@@ -9,6 +9,7 @@ import { createSupabaseAuth } from './auth.mjs';
 import { HttpError } from './errors.mjs';
 import * as opggService from './opgg.mjs';
 import { createPasswordRooms } from './password-rooms.mjs';
+import { createRiotMatchEnricher } from './riot-match.mjs';
 import { createProfileIconImporter, createRiotLookup } from './riot.mjs';
 import { createStore, normalizeRoomId } from './store.mjs';
 
@@ -193,6 +194,7 @@ export function createAppServer({
   auth = createSupabaseAuth(),
   deployRevision = process.env.DEPLOY_REVISION || 'local',
   lookupRiot = createRiotLookup({ apiKey: process.env.RIOT_API_KEY?.trim() }),
+  enrichRiotMatch = createRiotMatchEnricher({ apiKey: process.env.RIOT_API_KEY?.trim() }),
   opgg = opggService,
   clock,
 } = {}) {
@@ -306,7 +308,7 @@ export function createAppServer({
           if (!player.riotId) throw new HttpError(409, 'Vincule um Riot ID ao jogador para consultar o OP.GG.');
           const options = opggOptions(url.searchParams);
           const data = options ? await opgg.lookupOpggStats(player.riotId, options) : await opgg.lookupOpggProfile(player.riotId);
-          json(res, 200, data);
+          json(res, 200, options?.view === 'match' ? await enrichRiotMatch(player.riotId, data) : data);
           return;
         }
       }

@@ -1,7 +1,7 @@
 .opgg-profile {
   --opgg-surface: var(--surface);
   --opgg-surface-raised: var(--surface-deep);
-  --opgg-win: #146645;
+  --opgg-win: #79e0ad;
   --opgg-loss: var(--danger);
   min-width: 0;
   color: var(--text);
@@ -41,8 +41,7 @@
 .opgg-panel { min-width: 0; padding-top: 14px; }
 .opgg-panel[hidden] { display: none; }
 .opgg-panel:focus-visible, .opgg-fold summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.opgg-content, .opgg-section { display: grid; min-width: 0; gap: 12px; }
-.opgg-content { gap: 16px; }
+.opgg-section { display: grid; min-width: 0; gap: 12px; }
 
 .opgg-overview-meta {
   display: flex;
@@ -110,12 +109,6 @@
 .opgg-metrics > div { min-width: 0; overflow-wrap: anywhere; }
 .opgg-metrics dt { color: var(--muted); font-size: .69rem; line-height: 1.3; }
 .opgg-metrics dd { margin: 4px 0 0; color: var(--opgg-result-color, var(--text)); font: 700 .875rem/1.1 var(--mono); font-variant-numeric: tabular-nums; }
-.opgg-metrics--summary { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--accent-surface); }
-.opgg-metrics--summary dd { font-size: 1.03rem; }
-.opgg-champion-detail { display: grid; gap: 12px; border-top: 1px solid var(--border); padding: 12px; }
-.opgg-champion-detail h4 { margin: 0; color: var(--muted); font-size: .82rem; }
-.opgg-champion-detail > .opgg-metrics, .opgg-game-extra > .opgg-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr)); }
-
 .opgg-table-scroll { max-width: 100%; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); }
 .opgg-table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: start; font-size: .76rem; }
 .opgg-table th, .opgg-table td { padding: 8px 10px; overflow-wrap: anywhere; text-align: start; }
@@ -125,8 +118,7 @@
 .opgg-table tbody th { font-weight: 800; }
 .opgg-table td small { display: block; color: var(--muted); }
 
-.opgg-list { display: grid; gap: 7px; min-width: 0; margin: 0; padding: 0; list-style: none; }
-.opgg-champion, .opgg-ladder {
+.opgg-ladder {
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -139,24 +131,13 @@
 .opgg-fold > summary:hover { background: var(--opgg-surface-raised); }
 .opgg-caret { color: var(--muted); align-self: center; transition: transform 160ms ease; }
 .opgg-fold[open] > summary > .opgg-caret, .opgg-fold[open] > summary .opgg-game-expand > .opgg-caret { color: var(--accent); transform: rotate(180deg); }
-.opgg-ladder summary, .opgg-timeline summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px; font-weight: 800; }
-.opgg-ladder summary > span, .opgg-timeline summary > span { display: flex; align-items: center; gap: 7px; }
+.opgg-ladder summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px; font-weight: 800; }
+.opgg-ladder summary > span { display: flex; align-items: center; gap: 7px; }
 .opgg-ladder .opgg-table-scroll { border: 0; border-radius: 0; }
-.opgg-timeline { border: 1px solid var(--border); border-radius: 5px; }
-.opgg-timeline .opgg-table-scroll { max-height: 210px; border-width: 1px 0 0; border-radius: 0; }
-
-.opgg-champion > .opgg-fold > summary, .opgg-champion--static {
-  display: grid;
-  grid-template-columns: minmax(85px, 1fr) minmax(0, 3fr) 16px;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-}
-
-.opgg-champion--static { grid-template-columns: minmax(85px, 1fr) minmax(0, 3fr); }
-.opgg-row-name { min-width: 0; overflow-wrap: anywhere; }
 .opgg-identity { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .opgg-identity > img { flex: none; width: 30px; height: 30px; border-radius: 4px; border: 1px solid var(--border); }
+.opgg-art-empty { display: grid; flex: none; place-items: center; color: var(--quiet); }
+.opgg-identity > .opgg-art-empty { width: 26px; height: 26px; border: 1px solid var(--border); border-radius: 4px; background: var(--raised); }
 
 .opgg-played { display: grid; min-width: 0; gap: 2px; }
 .opgg-played small { color: var(--muted); line-height: 1.25; font-size: .72rem; }
@@ -167,62 +148,107 @@
 .opgg-win { --opgg-result-color: var(--opgg-win); color: var(--opgg-result-color); }
 .opgg-loss { --opgg-result-color: var(--opgg-loss); color: var(--opgg-result-color); }
 
-.opgg-match-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 14px;
-  padding: 16px 18px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--opgg-surface-raised);
+.opgg-dashboard {
+  display: grid;
+  grid-template-columns: minmax(245px, 1fr) minmax(0, 3fr);
+  grid-template-areas: "rank feed" "champions feed" "seasons seasons";
+  grid-template-rows: auto 1fr auto;
+  align-items: start;
+  gap: 16px;
 }
 
+.opgg-dashboard__aside { grid-area: rank; display: grid; min-width: 0; gap: 10px; }
+.opgg-dashboard__aside .opgg-ranked { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.opgg-dashboard__feed { grid-area: feed; min-width: 0; }
+.opgg-dashboard__champions { grid-area: champions; min-width: 0; }
+.opgg-dashboard__seasons { grid-area: seasons; min-width: 0; }
+
+.opgg-overview-meta, .opgg-progression, .opgg-recent-champs {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--opgg-surface);
+}
+
+.opgg-overview-meta > .opgg-metrics { gap: 8px 14px; }
+.opgg-progression { display: grid; min-width: 0; gap: 8px; }
+.opgg-progression__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; font-size: .75rem; }
+.opgg-progression__head span { color: var(--accent-bright); }
+.opgg-progression__chart {
+  position: relative;
+  min-height: 86px;
+  isolation: isolate;
+  border-bottom: 1px solid var(--line-strong);
+  background: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px 25%);
+}
+.opgg-progression__chart > div { position: absolute; inset: 0; }
+.opgg-progression__fill { background: linear-gradient(rgb(111 172 255 / 37%), rgb(111 172 255 / 3%)); }
+.opgg-progression__line { background: var(--accent-bright); }
+.opgg-progression__dates { display: flex; justify-content: space-between; gap: 5px; color: var(--muted); font-size: .66rem; }
+.opgg-recent-champs ul { display: grid; gap: 5px; list-style: none; margin: 0; padding: 0; }
+.opgg-recent-champs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 35px;
+  color: var(--muted);
+  font-size: .72rem;
+}
+.opgg-recent-champs li .opgg-identity { color: var(--text); overflow-wrap: anywhere; }
+.opgg-recent-champs li img { width: 26px; height: 26px; }
+.opgg-matches { container: match-feed / inline-size; }
+
+.opgg-match-heading {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: radial-gradient(ellipse at 5% 0%, #203858, transparent 72%), var(--opgg-surface);
+}
+
+.opgg-match-heading__title, .opgg-match-heading__body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .opgg-match-heading h3 { font: 800 1.65rem/.98 var(--display); }
-.opgg-match-heading p { margin-top: 5px; color: var(--muted); font-size: .75rem; }
+.opgg-match-heading__title > span { color: var(--muted); font-size: .74rem; }
+.opgg-match-heading__body { border-top: 1px solid var(--border); padding-top: 13px; }
+.opgg-match-form { display: flex; align-items: center; gap: 10px; min-width: min(100%, 180px); }
+.opgg-match-form > strong { font: 800 2.45rem/1 var(--display); }
+.opgg-match-form > div { display: grid; flex: 1; gap: 5px; color: var(--muted); font-size: .72rem; }
+.opgg-match-form__track { display: flex; gap: 2px; min-height: 5px; }
+.opgg-match-form__track i { flex: 1; background: var(--opgg-result-color, var(--border)); border-radius: 1px; }
 .opgg-match-record { display: flex; gap: 0; }
 .opgg-match-record > div { padding-inline: 14px; border-inline-start: 1px solid var(--border); }
 .opgg-match-record > div:last-child { padding-inline-end: 0; }
 .opgg-match-record dd { font-size: 1rem; }
 
-.opgg-match-table {
-  --opgg-match-columns: minmax(0, 1.4fr) minmax(0, 1.1fr) minmax(74px, .55fr) minmax(60px, .48fr) minmax(88px, .74fr) 30px;
-  min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  overflow: clip;
-  background: var(--opgg-surface);
-}
-
+.opgg-match-filters { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.opgg-match-filters > div { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .75rem; }
+.opgg-match-filters select { max-width: 100%; min-height: 36px; padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; }
+.opgg-match-filters select:focus-visible { outline: 2px solid var(--accent); }
+.opgg-match-day { display: grid; min-width: 0; gap: 5px; }
+.opgg-match-day h4 { margin: 0; color: var(--muted); font-size: .75rem; line-height: 1.35; }
+.opgg-match-table { min-width: 0; border: 1px solid var(--border); border-radius: 7px; overflow: clip; background: var(--opgg-surface); }
+.opgg-match-more { justify-self: start; min-height: 40px; }
 .opgg-match-list { display: grid; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .opgg-game + .opgg-game { border-top: 1px solid var(--border); }
-.opgg-match-columns, .opgg-game__row {
-  display: grid;
-  grid-template-columns: var(--opgg-match-columns);
-  min-width: 0;
-  align-items: center;
-  gap: 12px;
-  padding-inline: 14px;
-}
-
-.opgg-match-columns {
-  padding-block: 9px;
-  border-bottom: 1px solid var(--border);
-  background: var(--opgg-surface-raised);
-  color: var(--muted);
-  font-size: .7rem;
-  font-weight: 800;
-}
-
+.opgg-game[data-result="opgg-win"] { --match-edge: #79e0ad; --match-tint: rgb(30 96 69 / 19%); }
+.opgg-game[data-result="opgg-loss"] { --match-edge: #ffa7ad; --match-tint: rgb(136 52 70 / 19%); }
 .opgg-game__row {
-  grid-template-areas: "champion context kda duration result expand";
-  min-height: 62px;
-  padding-block: 9px;
+  display: grid;
+  grid-template-columns: minmax(100px, 1.15fr) minmax(90px, .9fr) minmax(65px, .58fr) minmax(75px, .85fr) minmax(62px, .52fr) minmax(72px, .58fr) 24px;
+  grid-template-areas: "champion context kda build score result expand";
+  min-width: 0;
+  min-height: 66px;
+  align-items: center;
+  gap: 9px;
+  border-inline-start: 2px solid var(--match-edge, var(--border));
+  padding: 9px 10px;
+  background: linear-gradient(90deg, var(--match-tint, transparent), transparent 65%);
 }
-
 .opgg-game > .opgg-fold > .opgg-game__row:focus-visible { outline-offset: -2px; }
 .opgg-game > .opgg-fold[open] > .opgg-game__row { background: var(--accent-surface); }
-.opgg-game-champion { grid-area: champion; gap: 10px; }
+.opgg-game-champion { grid-area: champion; gap: 7px; }
 .opgg-game-portrait {
   width: 40px;
   height: 40px;
@@ -233,69 +259,44 @@
   background: var(--raised);
 }
 .opgg-game-portrait img { width: 100%; height: 100%; }
-.opgg-game-champion .opgg-played strong { font-size: .89rem; font-weight: 800; line-height: 1.2; }
-.opgg-game-context { grid-area: context; display: grid; gap: 2px; color: var(--muted); font-size: .73rem; line-height: 1.35; overflow-wrap: anywhere; }
-.opgg-game-context > span { color: var(--text); font-weight: 750; }
-.opgg-game-context time { font-variant-numeric: tabular-nums; }
-.opgg-game-numbers { display: contents; }
-.opgg-game-kda { grid-area: kda; min-width: 0; }
-.opgg-game-kda .opgg-scoreline { font: 750 .84rem/1.25 var(--mono); }
-.opgg-game-kda__label { display: none; }
-.opgg-game-duration { grid-area: duration; display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 650 .75rem var(--mono); white-space: nowrap; }
+.opgg-game-portrait .opgg-art-empty { height: 100%; }
+.opgg-game-champion .opgg-played strong { font-size: .86rem; font-weight: 800; line-height: 1.2; }
+.opgg-game-context, .opgg-game-kda, .opgg-game-score { display: grid; align-content: center; gap: 2px; min-width: 0; line-height: 1.3; }
+.opgg-game-context { grid-area: context; color: var(--text); font-size: .74rem; font-weight: 750; overflow-wrap: anywhere; }
+.opgg-game-kda { grid-area: kda; }
+.opgg-game-kda .opgg-scoreline, .opgg-game-score strong { font: 750 .8rem/1.25 var(--mono); }
+.opgg-game-kda small, .opgg-game-score small { color: var(--muted); font-size: .67rem; }
+.opgg-game-duration { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; color: var(--muted); font: 650 .68rem var(--mono); }
 .opgg-game-duration svg { flex: none; }
+.opgg-game-build { grid-area: build; display: grid; grid-template-columns: repeat(4, 1fr); width: fit-content; gap: 2px; }
+.opgg-game-build img { display: block; width: 21px; height: 21px; border: 1px solid var(--border); border-radius: 3px; }
+.opgg-game-score { grid-area: score; color: var(--accent-bright); }
+.opgg-game-score abbr { font-size: .65rem; text-decoration: none; }
 .opgg-game-result { grid-area: result; min-width: 0; }
-.opgg-game-expand { grid-area: expand; display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--border); border-radius: var(--radius); background: var(--opgg-surface); }
+.opgg-game-expand { grid-area: expand; display: grid; width: 24px; height: 27px; place-items: center; border: 1px solid var(--border); border-radius: var(--radius); background: var(--opgg-surface); }
 .opgg-game__row:hover .opgg-game-expand, .opgg-fold[open] .opgg-game__row .opgg-game-expand { border-color: var(--accent-border); }
 .opgg-result-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   width: fit-content;
   max-width: 100%;
-  padding: 4px 8px;
+  padding: 4px 5px;
   border: 1px solid var(--opgg-result-edge, var(--border));
   border-radius: var(--radius);
   background: var(--opgg-result-surface, var(--opgg-surface-raised));
   color: var(--opgg-result-color, var(--muted));
-  font-size: .73rem;
+  font-size: .7rem;
   font-weight: 800;
   line-height: 1.2;
 }
 .opgg-result-badge::before { width: 5px; height: 5px; flex: none; border-radius: 50%; background: currentColor; content: ''; }
-.opgg-result-badge.opgg-win { --opgg-result-edge: #b6dfca; --opgg-result-surface: #ecf8f0; }
-.opgg-result-badge.opgg-loss { --opgg-result-edge: #eec8ce; --opgg-result-surface: #fff0f2; }
+.opgg-result-badge.opgg-win { --opgg-result-edge: #3b705c; --opgg-result-surface: #19372f; }
+.opgg-result-badge.opgg-loss { --opgg-result-edge: #794956; --opgg-result-surface: #3c2735; }
 .opgg-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.opgg-game-extra, .opgg-match-detail, .opgg-player-extra { display: grid; min-width: 0; gap: 10px; }
-.opgg-game-extra { border-top: 1px solid var(--border); padding: 14px; background: var(--opgg-surface-raised); }
-.opgg-match-detail__heading { margin: 4px 0 0; font: 800 1.35rem/1.1 var(--display); text-transform: uppercase; }
-.opgg-team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 9px; }
-.opgg-team { display: grid; min-width: 0; align-content: start; gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--opgg-surface); }
-.opgg-team header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 6px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
-.opgg-team h5 { margin: 0; font: 750 20px/1 var(--display); text-transform: uppercase; }
-.opgg-team > .opgg-list { gap: 4px; }
-.opgg-player-score { min-width: 0; border: 1px solid var(--border); border-radius: 4px; background: var(--opgg-surface); }
-.opgg-player-score--focus { border-color: var(--accent-border); background: var(--accent-surface); }
-
-.opgg-player-score summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 14px;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 6px;
-  font-size: .75rem;
-}
-
-.opgg-player-score .opgg-identity > img { width: 23px; height: 23px; }
-.opgg-player-extra { border-top: 1px solid var(--border); padding: 8px; }
-.opgg-player-extra p, .opgg-subdued { color: var(--muted); font-size: .74rem; overflow-wrap: anywhere; }
-.opgg-player-extra p strong { color: var(--text); }
-
-.opgg-items { display: grid; gap: 4px; color: var(--muted); font-size: .69rem; }
-.opgg-items > span { font-weight: 800; }
-.opgg-items ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.opgg-items li { display: flex; max-width: 100%; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px; background: var(--opgg-surface-raised); color: var(--text); overflow-wrap: anywhere; }
-.opgg-items img { flex: none; width: 17px; height: 17px; border-radius: 3px; }
+.opgg-game-extra { display: grid; min-width: 0; gap: 10px; border-top: 1px solid var(--border); padding: 14px; background: var(--opgg-surface-raised); }
+.opgg-game-extra > .opgg-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr)); }
 
 .opgg-state, .opgg-empty {
   display: flex;
@@ -318,44 +319,47 @@
 .opgg-spinner { color: var(--accent); animation: opgg-spin 800ms linear infinite; }
 @keyframes opgg-spin { to { transform: rotate(360deg); } }
 
-@media (max-width: 600px) {
-  .opgg-champion > .opgg-fold > summary, .opgg-champion--static { grid-template-columns: minmax(0, 1fr) 16px; }
-  .opgg-champion--static { grid-template-columns: minmax(0, 1fr); }
-  .opgg-champion .opgg-metrics { grid-column: 1 / -1; }
-  .opgg-champion summary > .opgg-caret { grid-column: 2; grid-row: 1; }
+@media (max-width: 850px) {
+  .opgg-dashboard { grid-template-columns: minmax(0, 1fr); grid-template-areas: "rank" "feed" "champions" "seasons"; grid-template-rows: auto; }
+  .opgg-dashboard__aside .opgg-ranked { grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); }
 }
 
-@media (max-width: 680px) {
-  .opgg-match-columns { display: none; }
+@container match-feed (max-width: 615px) {
   .opgg-game__row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, auto) 26px;
-    grid-template-areas: "champion result expand" "context numbers numbers";
+    grid-template-columns: minmax(0, 1fr) minmax(65px, .65fr) auto 24px;
+    grid-template-areas: "champion kda result expand" "context build build score";
     gap: 7px;
-    padding-inline: 10px;
   }
-  .opgg-game-numbers { grid-area: numbers; display: grid; align-items: end; justify-items: end; gap: 2px; }
-  .opgg-game-kda, .opgg-game-duration { grid-area: auto; }
-  .opgg-game-kda__label { display: inline; margin-inline-end: 4px; color: var(--muted); font-size: .63rem; font-weight: 800; }
-  .opgg-game-result { justify-self: end; max-width: 94px; }
-  .opgg-game-expand { width: 26px; height: 26px; }
+  .opgg-game-score { justify-self: end; }
+  .opgg-game-score small { display: none; }
+  .opgg-game-build { display: flex; flex-wrap: wrap; }
+}
+
+@container match-feed (max-width: 370px) {
+  .opgg-match-heading { padding: 11px; }
+  .opgg-match-heading h3 { font-size: 1.42rem; }
+  .opgg-match-record { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  .opgg-match-record > div { padding-inline: 8px; }
+  .opgg-match-record > div:first-child { border: 0; padding-inline-start: 0; }
+  .opgg-match-record dt { font-size: .65rem; }
+  .opgg-game__row {
+    grid-template-columns: minmax(0, 1fr) auto auto 22px;
+    grid-template-areas: "champion champion result expand" "context kda score score" "build build build build";
+    gap: 7px 6px;
+    padding-inline: 8px;
+  }
+  .opgg-game-champion { gap: 6px; }
+  .opgg-game-portrait { width: 34px; height: 34px; }
+  .opgg-game-champion .opgg-played strong { font-size: .8rem; }
+  .opgg-game-kda .opgg-scoreline { font-size: .73rem; }
+  .opgg-game-build:empty { display: none; }
+  .opgg-game-expand { width: 22px; }
+  .opgg-game-extra { padding-inline: 8px; }
 }
 
 @media (max-width: 460px) {
   .opgg-tabs button { font-size: .75rem; gap: 4px; }
   .opgg-table th, .opgg-table td { padding: 7px 5px; font-size: .69rem; }
-  .opgg-match-heading { display: grid; padding: 12px; gap: 10px; }
-  .opgg-match-heading h3 { font-size: 1.42rem; }
-  .opgg-match-record { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 9px; border-top: 1px solid var(--border); }
-  .opgg-match-record > div { padding-inline: 8px; }
-  .opgg-match-record > div:first-child { border: 0; padding-inline-start: 0; }
-  .opgg-match-record dt { font-size: .65rem; }
-  .opgg-game-champion { gap: 6px; }
-  .opgg-game-portrait { width: 34px; height: 34px; }
-  .opgg-game-champion .opgg-played strong { font-size: .8rem; }
-  .opgg-game-context, .opgg-game-duration { font-size: .68rem; }
-  .opgg-game-kda .opgg-scoreline { font-size: .73rem; }
-  .opgg-result-badge { gap: 4px; padding: 4px 5px; font-size: .67rem; }
-  .opgg-game-extra { padding-inline: 8px; }
 }
 
 @media (max-width: 365px) {

@@ -8,6 +8,7 @@ import { createAppServer } from './index.mjs';
 
 test('routes OP.GG views for a registered player and rejects unsupported options', async (context) => {
   const calls = [];
+  const riotCalls = [];
   const opgg = {
     async lookupOpggProfile(riotId) {
       calls.push({ riotId });
@@ -19,7 +20,14 @@ test('routes OP.GG views for a registered player and rejects unsupported options
     },
   };
   const directory = await mkdtemp(join(tmpdir(), 'resenha-opgg-'));
-  const server = createAppServer({ dataDirectory: directory, opgg });
+  const server = createAppServer({
+    dataDirectory: directory,
+    opgg,
+    enrichRiotMatch: async (riotId, data) => {
+      riotCalls.push({ riotId, data });
+      return { ...data, enriched: true };
+    },
+  });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -59,7 +67,9 @@ test('routes OP.GG views for a registered player and rejects unsupported options
     assert.deepEqual(await request(playerPath + '?view=' + view), { status: 200, data: { view } });
   }
   const detail = { view: 'match', gameId: 'S2Bt-dp95_xAV=', createdAt: '2026-11-28T13:02:04+09:00' };
-  assert.deepEqual(await request(playerPath + '?' + new URLSearchParams(detail)), { status: 200, data: detail });
+  const detailPath = playerPath + '?' + new URLSearchParams(detail);
+  assert.deepEqual(await request(detailPath), { status: 200, data: { ...detail, enriched: true } });
+  assert.equal((await request(detailPath, { token: 'invalid' })).status, 401);
   for (const query of [
     'view=ranking',
     'view=overview&view=matches',
@@ -81,4 +91,5 @@ test('routes OP.GG views for a registered player and rejects unsupported options
     { riotId, view: 'matches' },
     { riotId, ...detail },
   ]);
+  assert.deepEqual(riotCalls, [{ riotId, data: detail }]);
 });

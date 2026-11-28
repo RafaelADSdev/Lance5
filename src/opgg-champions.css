@@ -1,0 +1,249 @@
+.opgg-champions-board {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.opgg-champions-board button:focus-visible,
+.opgg-champions-board summary:focus-visible,
+.opgg-champions-board select:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: -2px;
+}
+
+.opgg-champions-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--opgg-surface-raised, var(--surface-deep));
+}
+
+.opgg-champions-top h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font: 750 24px/1 var(--display);
+  letter-spacing: .025em;
+  text-transform: uppercase;
+}
+
+.opgg-champions-top h3 svg { flex: none; color: var(--accent-bright); }
+.opgg-champions-top p { margin: 5px 0 0; color: var(--muted); font-size: .76rem; }
+.opgg-champions-top .opgg-champions-record { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 13px; }
+.opgg-champions-record > div { padding-inline-start: 10px; border-inline-start: 1px solid var(--border); }
+.opgg-champions-record dd { font-size: .98rem; }
+
+.opgg-champions-highlights {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 183px), 1fr));
+  gap: 8px;
+}
+
+.opgg-champions-highlight {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--opgg-surface-raised, var(--surface-deep));
+}
+
+.opgg-champions-highlight > span { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: .7rem; font-weight: 800; }
+.opgg-champions-highlight > span svg { flex: none; color: var(--accent-bright); }
+.opgg-champions-highlight__data { display: grid; min-width: 0; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.opgg-champions-highlight__data > strong { overflow-wrap: anywhere; font-size: .78rem; }
+.opgg-champions-highlight__data > strong:last-child { font: 700 1.03rem var(--mono); font-variant-numeric: tabular-nums; }
+.opgg-champions-highlight > small { color: var(--muted); font-size: .67rem; }
+.opgg-champions-highlight .opgg-champion-art { width: 29px; height: 29px; }
+
+.opgg-champions-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.opgg-champions-views { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.opgg-champions-views button, .opgg-champions-sort select {
+  min-height: 38px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 5px 9px;
+  color: var(--muted);
+  background: var(--opgg-surface-raised, var(--surface-deep));
+  font-size: .75rem;
+  font-weight: 800;
+}
+
+.opgg-champions-views button { display: inline-flex; min-width: 0; align-items: center; justify-content: center; gap: 5px; overflow-wrap: anywhere; }
+.opgg-champions-views button svg, .opgg-champions-sort svg { flex: none; }
+.opgg-champions-views button[aria-pressed="true"] { color: var(--accent-bright); border-color: var(--accent-border); background: var(--accent-surface); }
+.opgg-champions-views button:hover { color: var(--text); border-color: var(--line-strong); }
+.opgg-champions-sort { display: flex; align-items: center; gap: 5px; min-width: 0; width: fit-content; max-width: 100%; color: var(--muted); font-size: .7rem; }
+.opgg-champions-sort > span { flex: none; }
+.opgg-champions-sort select { min-width: 0; max-width: 100%; color: var(--text); color-scheme: dark; }
+
+.opgg-champions-table {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--opgg-surface, var(--surface));
+}
+
+.opgg-champions-grid {
+  display: grid;
+  grid-template-columns: minmax(92px, 1.95fr) repeat(2, minmax(50px, .85fr)) minmax(42px, .68fr) repeat(4, minmax(47px, .82fr)) minmax(65px, 1.12fr) 16px;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 10px;
+}
+
+.opgg-champions-columns {
+  border-bottom: 1px solid var(--border);
+  background: var(--opgg-surface-raised, var(--surface-deep));
+  color: var(--muted);
+  font-size: .68rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.opgg-champions-list, .opgg-champion-comparisons, .opgg-champion-relations-list { display: grid; gap: 0; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.opgg-champions-row { min-width: 0; }
+.opgg-champions-row + .opgg-champions-row { border-top: 1px solid var(--border); }
+.opgg-champions-row > details[open] > summary { background: var(--opgg-surface-raised, var(--surface-deep)); }
+.opgg-champions-row > details > summary { display: grid; }
+.opgg-champions-person { display: flex; min-width: 0; align-items: center; gap: 7px; }
+.opgg-champions-person > span:not(.opgg-champion-art) { display: grid; min-width: 0; gap: 2px; }
+.opgg-champions-person strong { color: var(--text); font-size: .82rem; line-height: 1.16; overflow-wrap: anywhere; }
+.opgg-champions-person small { display: flex; flex-wrap: wrap; gap: 2px 7px; color: var(--muted); font-size: .64rem; font-weight: 800; }
+.opgg-champion-art {
+  display: inline-grid;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--muted);
+}
+
+.opgg-champion-art img { width: 100%; height: 100%; object-fit: cover; }
+.opgg-champions-cell { min-width: 0; }
+.opgg-champions-cell > strong { color: var(--opgg-result-color, var(--text)); font: 750 .76rem var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.opgg-champions-cell > small, .opgg-champions-last > small {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.opgg-champion-form { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
+.opgg-champion-form > span {
+  display: inline-grid;
+  min-width: 16px;
+  min-height: 18px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--opgg-surface-raised, var(--surface-deep));
+  color: var(--opgg-result-color, var(--muted));
+  font: 800 .63rem var(--mono);
+}
+.opgg-champion-form > .opgg-win, .opgg-champion-form > .opgg-loss {
+  border-color: color-mix(in srgb, var(--opgg-result-color) 42%, var(--border));
+  background: color-mix(in srgb, var(--opgg-result-color) 13%, var(--surface));
+}
+.opgg-champion-form-empty { color: var(--muted); }
+
+.opgg-champions-expanded {
+  display: grid;
+  min-width: 0;
+  gap: 13px;
+  padding: 12px;
+  border-top: 1px solid var(--border);
+  background: var(--opgg-surface-raised, var(--surface-deep));
+}
+.opgg-champions-expanded h4 { margin: 0 0 6px; color: var(--text); font-size: .78rem; }
+.opgg-champions-expanded .opgg-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 91px), 1fr)); }
+.opgg-champion-matchups { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--opgg-surface, var(--surface)); }
+.opgg-champion-matchups > summary { display: flex; min-width: 0; min-height: 42px; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; list-style: none; cursor: pointer; color: var(--text); font-size: .78rem; font-weight: 800; }
+.opgg-champion-matchups > summary::-webkit-details-marker { display: none; }
+.opgg-champion-matchups > summary > span { display: flex; align-items: center; gap: 6px; }
+.opgg-champion-matchups > summary > span svg { flex: none; color: var(--accent-bright); }
+.opgg-champion-matchups[open] > summary > .opgg-caret { transform: rotate(180deg); }
+
+.opgg-champion-sample, .opgg-champions-relations { display: grid; min-width: 0; gap: 8px; color: var(--muted); font-size: .73rem; line-height: 1.42; }
+.opgg-champion-sample { padding: 10px; border-top: 1px solid var(--border); }
+.opgg-champions-relations { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--opgg-surface, var(--surface)); }
+.opgg-champion-note { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; }
+.opgg-champion-note button { border: 1px solid var(--accent-border); border-radius: var(--radius); padding: 4px 8px; background: var(--accent-surface); color: var(--accent-bright); font-weight: 800; }
+
+.opgg-champion-comparisons > li, .opgg-champion-relations-list > li {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 7px;
+  padding: 7px;
+  border-top: 1px solid var(--border);
+}
+.opgg-champion-relations-list > li > strong { color: var(--text); overflow-wrap: anywhere; }
+
+@media (max-width: 850px) {
+  .opgg-champions-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) 16px; gap: 7px 6px; }
+  .opgg-champions-columns { display: none; }
+  .opgg-champions-person { grid-column: 1 / span 4; }
+  .opgg-champions-grid > .opgg-caret { grid-column: -2; grid-row: 1; }
+  .opgg-champions-cell, .opgg-champions-last { display: grid; gap: 2px; align-self: start; }
+  .opgg-champions-cell:nth-child(6), .opgg-champions-last { grid-column: 1; }
+  .opgg-champions-cell > small, .opgg-champions-last > small {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    color: var(--muted);
+    font-size: .68rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .opgg-champions-last { grid-column: 4; }
+}
+
+@media (max-width: 540px) {
+  .opgg-champions-top { padding: 10px; gap: 8px; }
+  .opgg-champions-top .opgg-champions-record { width: 100%; gap: 5px; }
+  .opgg-champions-record > div { padding-inline-start: 5px; }
+  .opgg-champions-record > div:first-child { border-inline-start: 0; padding-inline-start: 0; }
+  .opgg-champions-highlights { grid-template-columns: 1fr; gap: 5px; }
+  .opgg-champions-highlight { grid-template-columns: minmax(75px, 1fr) minmax(0, 1.25fr); gap: 4px 6px; align-items: center; padding: 6px 8px; }
+  .opgg-champions-highlight > small { grid-column: 1; grid-row: 2; }
+  .opgg-champions-highlight__data { grid-column: 2; grid-row: 1 / span 2; }
+  .opgg-champions-highlight .opgg-champion-art { width: 24px; height: 24px; }
+  .opgg-champions-highlight__data > strong:last-child { font-size: .8rem; }
+  .opgg-champions-views { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1fr); }
+  .opgg-champions-views button { padding: 4px 3px; font-size: .66rem; white-space: nowrap; overflow-wrap: normal; }
+  .opgg-champions-views button svg { display: none; }
+  .opgg-champions-sort select { min-height: 34px; }
+  .opgg-champion-comparisons > li, .opgg-champion-relations-list > li { grid-template-columns: minmax(0, 1fr); }
+  .opgg-champion-comparisons .opgg-champions-person { grid-column: 1; }
+  .opgg-champions-expanded { padding: 8px; }
+}
+
+@media (max-width: 360px) {
+  .opgg-champions-cell > small, .opgg-champions-last > small { font-size: .64rem; }
+}
