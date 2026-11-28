@@ -7,6 +7,7 @@ const ROOM_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const ROOM_ID = /^[0-9A-HJKMNP-TV-Z]{8}$/;
 const PHOTO_FILE = /^([a-f0-9]{64})\.(jpg|png|webp|gif|avif)$/;
 const IMAGE_LIMIT = 240 * 1024;
+const OPEN_ROOM_LIMIT = 40;
 const MIME_TYPES = {
   jpg: 'image/jpeg',
   png: 'image/png',
@@ -46,10 +47,38 @@ function matchesImage(bytes, kind) {
   }
 }
 
-export function createStore(directory) {
+export function createStore(directory, summarizeOpenRoom = () => null) {
   mkdirSync(directory, { recursive: true });
   const roomFile = (id) => join(directory, `${id}.json`);
   const roomPhotos = (id) => join(directory, `${id}-photos`);
+  const openById = new Map();
+  const openNewestFirst = [];
+
+  function indexOpenRoom(record) {
+    const { room, createdAt = 0 } = record;
+    const current = openById.get(room.id);
+    const summary = summarizeOpenRoom(room);
+    if (!summary) {
+      if (current) {
+        openById.delete(room.id);
+        openNewestFirst.splice(openNewestFirst.indexOf(current), 1);
+      }
+      return;
+    }
+    if (current) {
+      current.summary = summary;
+      return;
+    }
+
+    const entry = { summary, createdAt };
+    openById.set(room.id, entry);
+    const firstOlder = openNewestFirst.findIndex((other) => other.createdAt <= createdAt);
+    openNewestFirst.splice(firstOlder === -1 ? openNewestFirst.length : firstOlder, 0, entry);
+  }
+
+  function listOpenRooms() {
+    return openNewestFirst.slice(0, OPEN_ROOM_LIMIT).map(({ summary }) => summary);
+  }
 
   function listIds() {
     return readdirSync(directory, { withFileTypes: true })
@@ -68,7 +97,9 @@ export function createStore(directory) {
 
   function get(id) {
     try {
-      return JSON.parse(readFileSync(roomFile(id), 'utf8'));
+      const record = JSON.parse(readFileSync(roomFile(id), 'utf8'));
+      indexOpenRoom(record);
+      return record;
     } catch (error) {
       if (error.code === 'ENOENT') throw new HttpError(404, 'Sala não encontrada.');
       throw error;
@@ -85,6 +116,7 @@ export function createStore(directory) {
       rmSync(temporary, { force: true });
       throw error;
     }
+    indexOpenRoom(record);
   }
 
   function photoPath(id, filename) {
@@ -127,5 +159,5 @@ export function createStore(directory) {
     throw new HttpError(400, 'Envie uma foto ou use um endereço HTTPS para a imagem.');
   }
 
-  return { listIds, nextId, get, save, savePhoto, photoPath };
+  return { listIds, listOpenRooms, nextId, get, save, savePhoto, photoPath };
 }

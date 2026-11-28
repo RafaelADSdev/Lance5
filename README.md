@@ -4,9 +4,9 @@ Uma sala de leilão para montar os times de um campeonato de League of Legends e
 
 ## Jogar pela internet
 
-Abra [Lance 5 na StayCloud](https://camp.srv1113578.stayx.cloud/). Em **Criar sala**, escolha um nome e uma senha. Informe seu nick, Riot ID no formato `Nome#TAG` e lane principal. Você entra como organizador e já aparece na lista de jogadores. O sistema gera um código aleatório para compartilhar com a galera.
+Abra [Lance 5 na StayCloud](https://camp.srv1113578.stayx.cloud/). Em **Criar sala**, escolha um nome e o tipo de acesso. **Privada** é a opção padrão e pede senha. Uma sala **Aberta** aparece na lista pública durante as inscrições e aceita jogadores sem senha. Informe seu nick, Riot ID no formato `Nome#TAG` e lane principal. Você entra como organizador e já aparece na lista de jogadores. O sistema gera um código aleatório para compartilhar com a galera.
 
-Pelo link de convite, informe seu nick e Riot ID no formato `Nome#TAG`. Você entra como Fill e o organizador pode ajustar sua lane. Também é possível usar **Entrar em uma sala** com o código e a senha. Nesse fluxo, você escolhe a lane no cadastro e o Riot ID é opcional. O navegador guarda seu acesso à sala.
+Pelo link de convite, informe seu nick e Riot ID no formato `Nome#TAG`. Você entra como Fill e o organizador pode ajustar sua lane. Também é possível usar a lista de **Salas abertas** ou entrar pelo código, com senha quando a sala exigir. Nesse fluxo, você escolhe a lane no cadastro e o Riot ID é opcional. O navegador guarda seu acesso à sala.
 
 ## Abrir a sala
 
@@ -18,7 +18,7 @@ npm start
 
 Abra [Lance 5](http://127.0.0.1:4173/). As salas antigas com acesso por conta estão disponíveis em **Acessar salas antigas**. Esse fluxo usa `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`, com `AUTH_REQUIRED=true` onde o login legado é obrigatório.
 
-1. Em **Convidar**, use **Copiar link** para enviar o convite de cadastro. Quem recebe esse link pode entrar na sala. Para convidar pelo código, compartilhe a senha junto. O navegador que criou a sala guarda o acesso de organizador.
+1. Em **Convidar**, use **Copiar link** para enviar o convite de cadastro. Quem recebe esse link pode entrar na sala. Para convidar pelo código em uma sala protegida, compartilhe também a senha. O navegador que criou a sala guarda o acesso de organizador.
 2. Em **Times**, o organizador pode escolher **Criar time**, definir um capitão e selecionar um escudo das ligas ou enviar uma logo própria. Também é possível definir capitães pela coroa em **Jogadores**, cadastrar jogadores manualmente, adicionar fotos e editar lanes. Escolha pelo menos dois capitães para liberar o leilão. A permissão de lance é associada ao capitão escolhido.
 3. Clique em **Sortear e iniciar**. A ordem fica oculta e o leilão revela os jogadores um por vez. Cada capitão recebe 25 moedas e pode arrematar até quatro jogadores. O lance começa em uma moeda, sobe de moeda em moeda ou mais e preserva uma moeda para cada vaga restante.
 4. Cada lote começa com **10 segundos**. Os capitães dão lances na ordem da tela, da esquerda para a direita e depois de volta. Cada lance válido reinicia o relógio. **Passar a vez** avança a ordem e mantém o tempo restante. O organizador pode agir pelo capitão da vez.

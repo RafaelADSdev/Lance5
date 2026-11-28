@@ -104,6 +104,7 @@ function Invites({ room, invites, onClose }) {
   const [copied, setCopied] = useState('');
   const [manual, setManual] = useState(null);
   const passwordRoom = room.access === 'password';
+  const openRoom = room.visibility === 'open';
   const joinInvite = passwordRoom && invites?.join;
   const links = passwordRoom
     ? [{
@@ -135,7 +136,7 @@ function Invites({ room, invites, onClose }) {
 
   return (
     <ShellDialog title="Convidar para a sala" onClose={onClose}>
-      <p className="dialog-description">{passwordRoom
+      <p className="dialog-description">{openRoom ? 'Compartilhe o link ou o código da sala. A entrada é sem senha.' : passwordRoom
         ? joinInvite ? 'Envie o link para a galera se cadastrar. Para entrar pelo código, compartilhe também a senha da sala.' : 'Compartilhe o código ou o link da sala junto com a senha.'
         : 'Envie um link a cada capitão e compartilhe o acesso de espectador com quem quiser acompanhar.'}</p>
       <ul className="invite-links">

@@ -64,12 +64,17 @@ export function createPasswordRooms(store) {
   }
 
   async function create(input, client) {
-    const password = validPassword(input.password);
+    const open = input.visibility === 'open';
+    if (input.visibility !== undefined && input.visibility !== 'private' && !open) {
+      throw new HttpError(400, 'Escolha uma sala pública ou privada.');
+    }
+    const password = open ? undefined : validPassword(input.password);
     if (input.demo === true) {
       throw new HttpError(400, 'A criação de salas de demonstração foi encerrada.', 'ROOM_DEMO_UNAVAILABLE');
     }
     consume('create:source:' + client, 12, MINUTE);
     consume('create:total', 60, MINUTE);
+    if (open) return createRoom(store, input, { open });
     const salt = randomBytes(16);
     const digest = await passwordWork(() => deriveKey(password, salt, KEY_LENGTH, SCRYPT));
     return createRoom(store, input, { password: { salt: salt.toString('base64url'), digest: digest.toString('base64url') } });
@@ -78,7 +83,6 @@ export function createPasswordRooms(store) {
   async function join(roomId, input, client) {
     const invited = Object.hasOwn(input, 'invite');
     if (invited && (typeof input.invite !== 'string' || !INVITE_FORMAT.test(input.invite))) throw invalidInvite();
-    const password = invited ? undefined : validPassword(input.password);
     consume('join:source:' + client, 60, MINUTE);
     const original = store.get(roomId);
     if (original.room.access !== 'password') {
@@ -91,6 +95,9 @@ export function createPasswordRooms(store) {
       if (!timingSafeEqual(expected, provided)) throw invalidInvite();
       return joinPasswordRoom(store, original, input, { invited });
     }
+    if (original.room.visibility === 'open') return joinPasswordRoom(store, original, input);
+
+    const password = validPassword(input.password);
     const roomAttempts = windowFor('join:failures:' + roomId, MINUTE);
     if (roomAttempts.count >= 20) throw tooManyAttempts();
     const credentials = original.auth.password;
@@ -107,5 +114,10 @@ export function createPasswordRooms(store) {
     return joinPasswordRoom(store, latest, input);
   }
 
-  return { create, join };
+  function listOpen(client) {
+    consume('list:source:' + client, 120, MINUTE);
+    return store.listOpenRooms();
+  }
+
+  return { create, join, listOpen };
 }

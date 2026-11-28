@@ -57,10 +57,17 @@ function prepareTeams(record) {
     .map(({ id }) => [id, memberships[id]]));
 }
 
-export function createRoom(store, input, { userId = null, password } = {}) {
+export function openRoomSummary(room) {
+  if (room.access !== 'password' || room.visibility !== 'open' ||
+      room.status !== 'setup' || room.players.length >= MAX_PLAYERS) return null;
+  return { id: room.id, name: room.name, playerCount: room.players.length };
+}
+
+export function createRoom(store, input, { userId = null, password, open = false } = {}) {
   const id = store.nextId();
   const organizerToken = token();
-  const demo = !password && input.demo === true;
+  const sessionRoom = open || Boolean(password);
+  const demo = !sessionRoom && input.demo === true;
   const players = demo ? DEMO_PLAYERS.map(([nick, lane, champion, captain, fill]) => ({
     id: randomUUID(),
     nick,
@@ -73,7 +80,7 @@ export function createRoom(store, input, { userId = null, password } = {}) {
   const record = {
     room: {
       id,
-      name: roomName(input.name, password ? undefined : (demo ? 'Demonstração da Resenha' : 'Leilão da Resenha')),
+      name: roomName(input.name, sessionRoom ? undefined : (demo ? 'Demonstração da Resenha' : 'Leilão da Resenha')),
       demo,
       status: 'setup',
       players,
@@ -91,9 +98,14 @@ export function createRoom(store, input, { userId = null, password } = {}) {
     turn: null,
     revision: 1,
   };
-  if (password) {
+  if (sessionRoom) {
     record.room.access = 'password';
-    record.auth.password = password;
+    if (open) {
+      record.room.visibility = 'open';
+      record.createdAt = Date.now();
+    } else {
+      record.auth.password = password;
+    }
     record.auth.roomSessions = {};
     const organizer = upsertPlayer(store, record, participantProfile(input.player), { requireRiotId: true });
     record.room.organizerNick = organizer.nick;

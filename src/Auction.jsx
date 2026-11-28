@@ -70,7 +70,9 @@ function Welcome({ room, viewer, onAdd, onRegister, onInvite, onTeams, onAction,
   } else if (organizer && room.access === 'password' && !room.demo && waitingForPlayers) {
     button = <button className="button primary" onClick={onInvite}><Link2 size={17} aria-hidden="true" /> Convidar jogadores <ArrowRight size={16} aria-hidden="true" /></button>;
     secondary = <button className="button secondary" onClick={onRegister}><UserRoundPlus size={17} aria-hidden="true" /> Cadastrar jogador</button>;
-    instruction = 'Compartilhe o link ou envie o código e a senha da sala.';
+    instruction = room.visibility === 'open'
+      ? 'Compartilhe o link ou envie o código da sala para a galera entrar.'
+      : 'Compartilhe o link ou envie o código e a senha da sala.';
   } else if (organizer) {
     button = <button className="button primary" onClick={onAdd}>{room.players.length ? <Users size={17} aria-hidden="true" /> : <UserRoundPlus size={17} aria-hidden="true" />} {room.players.length ? 'Gerenciar jogadores' : 'Cadastrar jogadores'} <ArrowRight size={16} aria-hidden="true" /></button>;
     instruction = 'Cadastre a galera e escolha pelo menos dois capitães para liberar o leilão.';

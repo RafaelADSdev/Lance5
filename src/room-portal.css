@@ -56,6 +56,16 @@
 .room-portal__registration { min-inline-size: 0; margin: 0; border: 0; padding: 0; }
 .room-portal__registration legend { width: 100%; margin: 2px 0 8px; border-top: 1px solid var(--border); padding: 10px 0 0; color: var(--text); font: 800 23px/.95 var(--display); text-transform: uppercase; }
 .room-portal__registration-note { color: var(--muted); font-size: .76rem; line-height: 1.45; }
+.room-portal__visibility { display: grid; gap: 6px; min-inline-size: 0; margin: 0; border: 0; padding: 0; }
+.room-portal__visibility legend { margin-bottom: 4px; padding: 0; color: var(--text); font-size: .79rem; font-weight: 800; }
+.room-portal__visibility label { display: flex; min-width: 0; min-height: 43px; align-items: center; gap: 7px; border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 7px 9px; background: var(--surface-deep); color: var(--muted); font-size: .79rem; font-weight: 800; cursor: pointer; }
+.room-portal__visibility label:has(input:checked) { border-color: var(--accent); background: var(--accent-surface); color: var(--accent-bright); }
+.room-portal__visibility label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.room-portal__visibility label:has(input:disabled) { cursor: not-allowed; opacity: .72; }
+.room-portal__visibility input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+.room-portal__visibility input:focus-visible { outline: 0; }
+.room-portal__visibility svg { flex: none; }
+.room-portal__visibility p { color: var(--muted); font-size: .74rem; line-height: 1.4; }
 .room-portal__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .room-portal__field { display: grid; min-width: 0; gap: 4px; color: var(--text); font-size: .79rem; font-weight: 800; }
 .room-portal__field > span:first-child > small { margin-inline-start: 4px; color: var(--muted); font-size: .69rem; font-weight: 600; }
@@ -91,6 +101,22 @@
 .room-portal__recent button :is(strong, small) { display: block; overflow-wrap: anywhere; }
 .room-portal__recent strong { font-size: .84rem; }
 .room-portal__recent small { color: var(--muted); font-size: .74rem; }
+
+.room-portal__directory { scroll-margin-block: 16px; border-block-start: 2px solid var(--accent); }
+.room-portal__directory:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.room-portal__directory-heading { display: flex; justify-content: space-between; align-items: center; gap: 4px; padding-inline-end: 12px; }
+.room-portal__directory-heading > button { width: auto; min-height: 34px; gap: 5px; border-radius: var(--radius); padding: 5px 7px; color: var(--accent-bright); font-size: .72rem; font-weight: 800; }
+.room-portal__directory-heading > button:disabled { opacity: .65; }
+.room-portal__directory-heading > button:focus-visible { outline-offset: 2px; }
+.room-portal__directory ul { max-height: 235px; }
+.room-portal__directory li button { min-height: 57px; }
+.room-portal__directory li button > span:first-child { min-width: 0; }
+.room-portal__directory li small { display: flex; align-items: center; gap: 4px; }
+.room-portal__directory li small svg { flex: none; }
+.room-portal__directory-enter { display: inline-flex; flex: none; align-items: center; gap: 5px; color: var(--accent-bright); font-size: .74rem; font-weight: 800; }
+.room-portal__directory-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--border); padding: 11px 14px 13px; color: var(--muted); font-size: .78rem; }
+.room-portal__directory-status > svg { flex: none; color: var(--accent); }
+.room-portal__directory-status > button { justify-content: center; width: auto; min-height: 36px; gap: 5px; border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 5px 8px; color: var(--accent-bright); font-size: .72rem; font-weight: 800; }
 
 .room-portal__footer { display: flex; min-height: 56px; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 3px 13px; border-top: 1px solid var(--line-strong); padding-block: 8px; color: var(--muted); font-size: .71rem; }
 .room-portal__footer button { border: 0; border-radius: var(--radius); padding: 6px 0; background: transparent; color: var(--accent-bright); font-size: inherit; font-weight: 800; }

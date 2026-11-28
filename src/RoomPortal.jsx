@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, CircleAlert, Clock3, Coins, Eye, EyeOff, Gavel, Hash, History, Link2, LoaderCircle, LockKeyhole, Plus, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleAlert, Clock3, Coins, Eye, EyeOff, Gavel, Globe, Hash, History, Link2, LoaderCircle, LockKeyhole, Plus, RefreshCw, Users } from 'lucide-react';
 import { BrandIdentity } from './BrandIdentity.jsx';
 import { brandTitle } from './brand.js';
 import { LaneSelect } from './lanes.jsx';
@@ -35,7 +35,7 @@ function PortalHero() {
   );
 }
 
-function PasswordField({ creating, disabled, autoFocus = false }) {
+function PasswordField({ creating, required, disabled, autoFocus = false }) {
   const [visible, setVisible] = useState(false);
   const id = useId();
 
@@ -44,13 +44,34 @@ function PasswordField({ creating, disabled, autoFocus = false }) {
       <label htmlFor={id}>Senha da sala</label>
       <div className="room-portal__input-wrap">
         <LockKeyhole size={16} aria-hidden="true" />
-        <input id={id} name="password" type={visible ? 'text' : 'password'} placeholder={creating ? `Pelo menos ${passwordMinimum} caracteres` : 'Sua senha'}
-          autoComplete={creating ? 'new-password' : 'off'} minLength={creating ? passwordMinimum : undefined} maxLength={128} required disabled={disabled} autoFocus={autoFocus} />
+        <input id={id} name="password" type={visible ? 'text' : 'password'} placeholder={creating ? `Pelo menos ${passwordMinimum} caracteres` : required ? 'Sua senha' : 'Se houver'}
+          autoComplete={creating ? 'new-password' : 'off'} minLength={creating ? passwordMinimum : undefined} maxLength={128} required={required} disabled={disabled} autoFocus={autoFocus} />
         <button className="room-portal__eye" type="button" aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'} disabled={disabled} onClick={() => setVisible((previous) => !previous)}>
           {visible ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
         </button>
       </div>
     </div>
+  );
+}
+
+function RoomVisibility({ visibility, onChange, disabled }) {
+  const helpId = useId();
+
+  return (
+    <fieldset className="room-portal__visibility" disabled={disabled} aria-describedby={helpId}>
+      <legend>Visibilidade da sala</legend>
+      <div className="room-portal__row">
+        <label>
+          <input type="radio" name="visibility" value="private" checked={visibility === 'private'} onChange={onChange} />
+          <LockKeyhole size={15} aria-hidden="true" /> Privada
+        </label>
+        <label>
+          <input type="radio" name="visibility" value="open" checked={visibility === 'open'} onChange={onChange} />
+          <Globe size={15} aria-hidden="true" /> Aberta
+        </label>
+      </div>
+      <p id={helpId}>{visibility === 'open' ? 'A sala aparece na lista pública e qualquer pessoa pode entrar sem senha.' : 'A entrada é por código e senha ou por link de convite.'}</p>
+    </fieldset>
   );
 }
 
@@ -93,7 +114,8 @@ function RegistrationFields({ disabled, creating = false, quickInvite = false })
   );
 }
 
-function PortalForm({ mode, roomId, quickInvite, disabled, error, onSubmit, busy, spectatorAllowed, onCodeChange }) {
+function PortalForm({ mode, roomId, openRoom, quickInvite, passwordRequired, disabled, error, onSubmit, busy, spectatorAllowed, onCodeChange }) {
+  const [visibility, setVisibility] = useState('private');
   const creating = mode === 'create';
   return (
     <form className="room-portal__form" onSubmit={onSubmit} aria-busy={busy || undefined}>
@@ -103,9 +125,10 @@ function PortalForm({ mode, roomId, quickInvite, disabled, error, onSubmit, busy
             <span>Nome da sala</span>
             <input name="name" placeholder="Ex. Resenha de sexta" maxLength={60} required disabled={disabled} />
           </label>
-          <PasswordField creating disabled={disabled} />
+          <RoomVisibility visibility={visibility} onChange={(event) => setVisibility(event.target.value)} disabled={disabled} />
+          {visibility === 'private' && <PasswordField creating required disabled={disabled} />}
         </>
-      ) : !quickInvite && (
+      ) : !quickInvite && !openRoom && (
         <div className="room-portal__row">
           <label className="room-portal__field">
             <span>Código da sala</span>
@@ -115,7 +138,7 @@ function PortalForm({ mode, roomId, quickInvite, disabled, error, onSubmit, busy
                 maxLength={8} autoComplete="off" autoCapitalize="characters" spellCheck={false} disabled={disabled} onChange={onCodeChange} />
             </span>
           </label>
-          <PasswordField disabled={disabled} autoFocus={Boolean(roomId)} />
+          <PasswordField required={passwordRequired} disabled={disabled} autoFocus={Boolean(roomId) && passwordRequired} />
         </div>
       )}
       <RegistrationFields disabled={disabled} creating={creating} quickInvite={quickInvite} />
@@ -130,6 +153,36 @@ function PortalForm({ mode, roomId, quickInvite, disabled, error, onSubmit, busy
         </button>
       )}
     </form>
+  );
+}
+
+function OpenRooms({ rooms, error, onOpen, onRefresh, busy, directory }) {
+  return (
+    <section className="room-portal__recent room-portal__directory" aria-labelledby="portal-open-rooms" ref={directory} tabIndex={-1}>
+      <div className="room-portal__directory-heading">
+        <h2 id="portal-open-rooms"><Globe size={17} aria-hidden="true" /> Salas abertas</h2>
+        {!error && <button type="button" onClick={onRefresh} disabled={rooms == null || Boolean(busy)}><RefreshCw size={13} aria-hidden="true" /> Atualizar</button>}
+      </div>
+      {error ? (
+        <div className="room-portal__directory-status">
+          <p role="status">Não foi possível carregar as salas abertas.</p>
+          <button type="button" onClick={onRefresh} disabled={Boolean(busy)}><RefreshCw size={14} aria-hidden="true" /> Tentar novamente</button>
+        </div>
+      ) : rooms == null ? (
+        <p className="room-portal__directory-status" role="status"><LoaderCircle size={15} className="room-portal__spinner" aria-hidden="true" /> Carregando salas abertas…</p>
+      ) : rooms.length ? (
+        <ul>
+          {rooms.map(({ id, name, playerCount }) => (
+            <li key={id}>
+              <button type="button" onClick={() => onOpen(id)} disabled={Boolean(busy)} aria-label={`Entrar em ${name}`} aria-describedby={`open-room-count-${id}`}>
+                <span><strong>{name}</strong><small id={`open-room-count-${id}`}><Users size={13} aria-hidden="true" /> {playerCount} {playerCount === 1 ? 'participante' : 'participantes'}</small></span>
+                <span className="room-portal__directory-enter">Entrar {busy === id ? <LoaderCircle size={16} className="room-portal__spinner" aria-hidden="true" /> : <ArrowRight size={16} aria-hidden="true" />}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="room-portal__directory-status" role="status">Nenhuma sala aberta disponível agora.</p>}
+    </section>
   );
 }
 
@@ -152,26 +205,33 @@ function RecentRooms({ rooms, onOpen, busy }) {
   );
 }
 
-export function RoomPortal({ roomId, quickInvite = false, rooms = [], onCreate, onJoin, onOpen, onHome, onLegacy, initialTab = 'create', error }) {
+export function RoomPortal({ roomId, roomAccess, quickInvite = false, rooms = [], openRooms, openRoomsError, onRefreshOpenRooms, onCreate, onJoin, onOpen, onHome, onLegacy, initialTab = 'create', error }) {
   const [selected, setSelected] = useState(initialTab);
   const [busy, setBusy] = useState('');
   const [issue, setIssue] = useState('');
   const [spectatorAllowed, setSpectatorAllowed] = useState(false);
+  const [requirePassword, setRequirePassword] = useState(false);
   const id = useId();
   const mode = roomId ? 'join' : selected;
   const access = useRef(null);
+  const directory = useRef(null);
   const joinTab = useRef(null);
   const createTab = useRef(null);
   const creating = mode === 'create';
+  const openRoom = !quickInvite && roomAccess?.mode === 'open';
+  const passwordRequired = !quickInvite && (requirePassword || roomAccess?.mode === 'password');
+  const checkingRoom = Boolean(roomId && !quickInvite && !roomAccess && !error);
+  const showDirectory = !roomId && Boolean(onOpen && onRefreshOpenRooms);
 
   useEffect(() => {
-    document.title = brandTitle(roomId ? 'Convite de sala' : 'Salas');
-  }, [roomId]);
+    document.title = brandTitle(openRoom ? roomAccess.name || 'Sala aberta' : roomId ? 'Convite de sala' : 'Salas');
+  }, [roomId, openRoom, roomAccess?.name]);
 
   useEffect(() => {
     setSelected(initialTab);
     setIssue('');
     setSpectatorAllowed(false);
+    setRequirePassword(false);
   }, [initialTab, roomId, quickInvite]);
 
   function select(next) {
@@ -179,6 +239,7 @@ export function RoomPortal({ roomId, quickInvite = false, rooms = [], onCreate, 
     setSelected(next);
     setIssue('');
     setSpectatorAllowed(false);
+    setRequirePassword(false);
   }
 
   function navigateTabs(event) {
@@ -199,6 +260,7 @@ export function RoomPortal({ roomId, quickInvite = false, rooms = [], onCreate, 
       setIssue(reason?.message || 'Não foi possível abrir a sala. Tente novamente.');
       if (reason?.code === 'ROOM_REGISTRATION_CLOSED') setSpectatorAllowed(true);
       if (reason?.code === 'ROOM_LINK_INVALID') setSpectatorAllowed(false);
+      if (reason?.code === 'ROOM_PASSWORD_REQUIRED') setRequirePassword(true);
     } finally {
       setBusy('');
     }
@@ -208,16 +270,14 @@ export function RoomPortal({ roomId, quickInvite = false, rooms = [], onCreate, 
     event.preventDefault();
     if (busy) return;
     const data = new FormData(event.currentTarget);
-    const password = data.get('password');
+    const password = data.get('password') ?? '';
     const selectedRoom = roomId || data.get('roomId')?.trim().toUpperCase();
 
     if (event.nativeEvent.submitter?.value === 'spectator' && spectatorAllowed) {
-      if (!quickInvite && (!password || !validRoomCode.test(selectedRoom ?? ''))) {
-        setIssue('Informe o código e a senha da sala.');
-        return;
-      }
-      const access = quickInvite ? { roomId: selectedRoom } : { roomId: selectedRoom, password };
-      void run('form', () => onJoin({ ...access, spectator: true }));
+      if (!validRoomCode.test(selectedRoom ?? '')) { setIssue('Informe o código de 8 caracteres da sala.'); return; }
+      if (passwordRequired && !password) { setIssue('Informe a senha da sala.'); return; }
+      const credentials = openRoom || quickInvite ? {} : { password };
+      void run('form', () => onJoin({ roomId: selectedRoom, ...credentials, spectator: true }));
       return;
     }
 
@@ -234,23 +294,28 @@ export function RoomPortal({ roomId, quickInvite = false, rooms = [], onCreate, 
     if (creating) {
       const name = data.get('name').trim();
       if (!name) { setIssue('Informe o nome da sala.'); return; }
-      void run('form', () => onCreate({ name, password, player }));
+      const accessOptions = data.get('visibility') === 'open' ? { visibility: 'open' } : { password };
+      void run('form', () => onCreate({ name, ...accessOptions, player }));
       return;
     }
 
-    void run('form', () => onJoin({ roomId: selectedRoom, password, player }));
+    const credentials = openRoom ? {} : { password };
+    void run('form', () => onJoin({ roomId: selectedRoom, ...credentials, player }));
   }
 
   const joinPrompt = quickInvite ? 'Informe seu nick e Riot ID para se inscrever.'
-    : roomId ? 'Informe a senha da sala e faça seu cadastro.' : 'Use o código e a senha da sala para participar.';
-  const form = <PortalForm key={`${mode}:${roomId ?? ''}:${quickInvite}`} mode={mode} roomId={roomId} quickInvite={quickInvite} disabled={Boolean(busy)} error={issue || error}
-    onSubmit={submit} busy={busy === 'form'} spectatorAllowed={spectatorAllowed} onCodeChange={() => setSpectatorAllowed(false)} />;
+    : openRoom ? 'Faça seu cadastro para participar.'
+      : roomId ? 'Informe a senha da sala e faça seu cadastro.' : 'Informe o código da sala. Salas privadas pedem senha.';
+  const form = <PortalForm key={`${mode}:${roomId ?? ''}:${quickInvite}`} mode={mode} roomId={roomId} openRoom={openRoom} quickInvite={quickInvite} passwordRequired={passwordRequired} disabled={Boolean(busy)} error={issue || error}
+    onSubmit={submit} busy={busy === 'form'} spectatorAllowed={spectatorAllowed} onCodeChange={() => { setSpectatorAllowed(false); setRequirePassword(false); setIssue(''); }} />;
+  const openRoomItem = onOpen && ((id) => void run(id, () => onOpen(id)));
 
   return (
     <div className={`room-portal${roomId ? ' room-portal--invite' : ''}`}>
       <a className="skip-link" href="#acesso" onClick={(event) => { event.preventDefault(); access.current.focus(); }}>Ir para o acesso à sala</a>
       <header className="room-portal__frame room-portal__top">
         <BrandIdentity />
+        {showDirectory && <button type="button" className="room-portal__home" onClick={() => directory.current?.focus()} disabled={Boolean(busy)}><Globe size={15} aria-hidden="true" /> Salas abertas</button>}
         {roomId && onHome && <button type="button" className="room-portal__home" onClick={() => onHome()} disabled={Boolean(busy)}><ArrowLeft size={15} aria-hidden="true" /> Voltar ao início</button>}
       </header>
       <main className="room-portal__frame room-portal__main">
@@ -266,17 +331,20 @@ export function RoomPortal({ roomId, quickInvite = false, rooms = [], onCreate, 
               </div>
             )}
             <div className="room-portal__heading">
-              {roomId && <p className="room-portal__invite"><Link2 size={15} aria-hidden="true" /> Convite de sala</p>}
-              <h2 id="portal-access-heading">{roomId ? 'Entre pelo convite' : creating ? 'Organize a resenha' : 'Participe do leilão'}</h2>
-              <p>{creating ? 'Defina uma senha para compartilhar com a galera.' : joinPrompt}</p>
+              {roomId && <p className="room-portal__invite">{openRoom ? <><Globe size={15} aria-hidden="true" /> Sala aberta</> : <><Link2 size={15} aria-hidden="true" /> Convite de sala</>}</p>}
+              <h2 id="portal-access-heading">{openRoom ? roomAccess.name || 'Entre na sala' : roomId ? 'Entre pelo convite' : creating ? 'Organize a resenha' : 'Participe do leilão'}</h2>
+              {!checkingRoom && !error && <p>{creating ? 'Escolha como os jogadores vão entrar.' : joinPrompt}</p>}
             </div>
-            {roomId ? form : ['create', 'join'].map((tab) => (
+            {checkingRoom ? <p className="room-portal__directory-status" role="status"><LoaderCircle size={15} className="room-portal__spinner" aria-hidden="true" /> Buscando a sala…</p>
+              : roomId && error ? <p className="room-portal__error" role="alert"><CircleAlert size={17} aria-hidden="true" /> {error}</p>
+                : roomId ? form : ['create', 'join'].map((tab) => (
               <div key={tab} id={`${id}-${tab}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}-tab`} hidden={mode !== tab}>
                 {mode === tab && form}
               </div>
             ))}
           </section>
-          {!roomId && <RecentRooms rooms={rooms} onOpen={onOpen && ((room) => void run(room, () => onOpen(room)))} busy={busy} />}
+          {showDirectory && <OpenRooms rooms={openRooms} error={openRoomsError} onOpen={openRoomItem} onRefresh={onRefreshOpenRooms} busy={busy} directory={directory} />}
+          {!roomId && <RecentRooms rooms={rooms} onOpen={openRoomItem} busy={busy} />}
         </div>
       </main>
       <footer className="room-portal__frame room-portal__footer">

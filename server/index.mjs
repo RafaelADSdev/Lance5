@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createAuctionClock } from './auction-clock.mjs';
-import { applyAction, createRoom, findMembership, getViewer, requireOrganizer, snapshot } from './auction.mjs';
+import { applyAction, createRoom, findMembership, getViewer, openRoomSummary, requireOrganizer, snapshot } from './auction.mjs';
 import { createSupabaseAuth } from './auth.mjs';
 import { HttpError } from './errors.mjs';
 import * as opggService from './opgg.mjs';
@@ -196,7 +196,7 @@ export function createAppServer({
   opgg = opggService,
   clock,
 } = {}) {
-  const store = createStore(dataDirectory);
+  const store = createStore(dataDirectory, openRoomSummary);
   const auctionClock = createAuctionClock(store, clock);
   const passwordRooms = createPasswordRooms(store);
 
@@ -233,6 +233,11 @@ export function createAppServer({
         return;
       }
 
+      if (pathname === '/api/open-rooms' && req.method === 'GET') {
+        json(res, 200, { rooms: passwordRooms.listOpen(req.socket.remoteAddress) });
+        return;
+      }
+
       if (pathname === '/api/rooms' && req.method === 'POST') {
         const input = await readJson(req);
         const user = await auth.authenticate(session);
@@ -260,7 +265,9 @@ export function createAppServer({
         const route = roomRoute[2] ?? '';
         if (route === '/access' && req.method === 'GET') {
           const { room } = store.get(id);
-          json(res, 200, { mode: room.access === 'password' ? 'password' : 'legacy' });
+          const access = room.visibility === 'open' ? { mode: 'open', name: room.name }
+            : { mode: room.access === 'password' ? 'password' : 'legacy' };
+          json(res, 200, access);
           return;
         }
         if (route === '/join' && req.method === 'POST') {
