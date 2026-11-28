@@ -1,187 +1,291 @@
 .room-portal {
+  --portal-midnight: #0c1421;
+  --portal-muted: #a8b5c7;
+  --portal-frost: #f6f0e4;
+  --portal-border: #2e4058;
+  --portal-gold: #e6b85f;
+  --accent: var(--portal-gold);
+  --accent-ink: #171108;
   position: relative;
   isolation: isolate;
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
-  background: var(--background);
-  color: var(--text);
+  background: var(--portal-midnight);
+  color: var(--portal-frost);
 }
 
-.room-portal__art { position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; }
-.room-portal__art img { width: 100%; height: 100%; object-fit: cover; object-position: 74% 43%; }
-.room-portal__art::after {
+.room-portal__art {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, #0e1219f2, #101319b8 42%, #10131904 83%), linear-gradient(0deg, #101319f0 0%, transparent 32%);
-  content: '';
+  z-index: -1;
+  inset: 0 23% 0 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(90deg, #0c1421a6 0%, #0c142145 52%, #0c1421 100%),
+    linear-gradient(0deg, #0c1421 0%, #0c14216b 26%, #0c142103 70%, #0c142180 100%),
+    url('/resenha-arena.webp');
+  background-position: center, center, right center;
+  background-size: cover;
 }
 
-.room-portal__frame { width: min(1100px, calc(100% - 64px)); margin-inline: auto; }
-.room-portal__top { display: flex; min-height: 90px; align-items: center; justify-content: space-between; gap: 9px; }
+.room-portal__frame { width: min(1200px, calc(100% - 80px)); margin-inline: auto; }
+
+.room-portal__top {
+  display: flex;
+  min-height: 82px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  border-bottom: 1px solid #b3c1d425;
+}
+
 .room-portal__brand { display: flex; align-items: center; gap: 10px; }
-.room-portal__brand .brand-mark { flex: none; width: 43px; height: 43px; }
-.room-portal__brand .brand-type { font-size: 28px; }
 
 .room-portal__home {
   display: inline-flex;
-  min-height: 37px;
+  min-height: 38px;
   align-items: center;
   gap: 6px;
-  border: 1px solid #4d5745;
+  border: 1px solid var(--portal-border);
   border-radius: 5px;
   padding: 6px 11px;
-  background: #171d23dc;
-  color: var(--text);
+  background: #101c2c;
+  color: var(--portal-frost);
   font-size: .76rem;
   font-weight: 800;
   white-space: nowrap;
 }
 
-.room-portal__home:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.room-portal__home:hover:not(:disabled) { border-color: var(--portal-gold); color: var(--portal-gold); }
 
-.room-portal__main { display: grid; flex: 1; align-content: center; padding-block: 18px 29px; }
-.room-portal__column { display: grid; width: min(100%, 520px); min-width: 0; gap: 12px; }
+.room-portal__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 420px);
+  flex: 1;
+  align-items: center;
+  gap: clamp(28px, 6.2vw, 92px);
+  padding-block: clamp(38px, 7vh, 88px);
+}
+
+.room-portal__hero { position: relative; min-width: 0; }
+
+.room-portal__kicker {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 16px;
+  color: #f0cb80;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+.room-portal__kicker::before { width: 21px; height: 1px; background: currentColor; content: ''; }
+
+.room-portal__hero h1 {
+  margin-left: -.025em;
+  color: var(--portal-frost);
+  font: italic 800 clamp(85px, 9.35vw, 143px)/.79 var(--display);
+  letter-spacing: .01em;
+  text-transform: uppercase;
+  text-shadow: 0 4px 32px #070d15b5;
+}
+
+.room-portal__hero h1 em { display: block; color: var(--portal-gold); }
+
+.room-portal__description {
+  max-width: 365px;
+  margin-top: 21px;
+  color: #d1dbe8;
+  font-size: clamp(.86rem, 1.35vw, 1.05rem);
+  line-height: 1.65;
+  text-shadow: 0 1px 7px #050a12;
+}
+
+.room-portal__rules {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 490px;
+  margin: 28px 0 0;
+  border-top: 1px solid #b3c1d44f;
+  padding: 15px 0 0;
+  list-style: none;
+}
+
+.room-portal__rules li { display: grid; min-width: 0; align-content: start; gap: 3px; text-shadow: 0 2px 9px #050a12; }
+.room-portal__rules li + li { border-left: 1px solid #b3c1d430; padding-left: 11px; }
+.room-portal__rules svg { margin-bottom: 4px; color: var(--portal-gold); }
+.room-portal__rules strong { color: var(--portal-frost); font: 700 24px/.96 var(--display); text-transform: uppercase; }
+.room-portal__rules li > span { color: #c2cedd; font-size: .72rem; line-height: 1.42; }
+
+.room-portal__column { display: grid; min-width: 0; gap: 12px; }
 
 .room-portal__card {
+  position: relative;
   display: grid;
   min-width: 0;
   gap: 15px;
-  border: 1px solid #404735;
+  border: 1px solid #43506a;
   border-radius: 7px;
-  padding: clamp(18px, 3vw, 28px);
-  background: #141920f5;
-  box-shadow: 0 24px 64px #07090da0;
+  padding: clamp(19px, 2.45vw, 31px);
+  background: linear-gradient(155deg, #18283a, #111d2e 52%);
+  box-shadow: 0 22px 72px #040b1490;
 }
 
-.room-portal__heading { display: grid; gap: 6px; }
-.room-portal__heading h1 { font: italic 800 clamp(49px, 6vw, 67px)/.94 var(--display); letter-spacing: -.012em; text-transform: uppercase; }
-.room-portal__heading h1 em { color: var(--accent); }
-.room-portal__heading > p { color: var(--muted); font-size: .835rem; }
+.room-portal__card::before {
+  position: absolute;
+  inset: -1px auto auto 17px;
+  width: 62px;
+  height: 2px;
+  background: var(--portal-gold);
+  content: '';
+}
+
+.room-portal__heading { display: grid; gap: 4px; }
+.room-portal__heading h2 { color: var(--portal-frost); font: 700 clamp(29px, 3vw, 37px)/.98 var(--display); text-transform: uppercase; }
+.room-portal__heading > p { color: var(--portal-muted); font-size: .8rem; }
 
 .room-portal__heading > .room-portal__invite {
   display: inline-flex;
   align-items: center;
   justify-self: start;
   gap: 6px;
-  margin-bottom: 2px;
-  border: 1px solid #475438;
-  border-radius: 4px;
-  padding: 3px 7px;
-  background: #252e21;
-  color: #d6e9a3;
-  font-size: .69rem;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #e6b85f54;
+  padding: 0 0 5px;
+  color: var(--portal-gold);
+  font-size: .7rem;
   font-weight: 800;
 }
 
 .room-portal__tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   min-width: 0;
-  gap: 5px;
-  border: 1px solid var(--border);
+  gap: 2px;
+  border: 1px solid var(--portal-border);
   border-radius: 5px;
-  padding: 4px;
-  background: #10151c;
+  padding: 3px;
+  background: #0d1726;
 }
 
 .room-portal__tabs > button {
   display: flex;
   min-width: 0;
-  min-height: 37px;
+  min-height: 36px;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   border: 1px solid transparent;
-  border-radius: 4px;
-  padding: 4px 6px;
+  border-radius: 3px;
+  padding: 4px 5px;
   background: transparent;
-  color: var(--muted);
-  font-size: .805rem;
+  color: var(--portal-muted);
+  font-size: .78rem;
   font-weight: 800;
   text-align: center;
 }
 
-.room-portal__tabs > button:hover:not(:disabled) { color: var(--text); }
-.room-portal__tabs > button[aria-selected='true'] { border-color: #3d4b31; background: #232b20; color: var(--accent); }
+.room-portal__tabs > button:hover:not(:disabled) { color: var(--portal-frost); }
+.room-portal__tabs > button[aria-selected='true'] { border-color: #c29a5457; background: #b38a3924; color: #f2cb80; }
 .room-portal__tabs > button:disabled { opacity: .72; }
 
 .room-portal__form, .room-portal__registration { display: grid; min-width: 0; gap: 10px; }
 .room-portal__registration { min-inline-size: 0; margin: 0; border: 0; padding: 0; }
-.room-portal__registration legend { width: 100%; margin: 2px 0 9px; border-top: 1px solid var(--border); padding: 8px 0 0; color: var(--text); font: 700 19px/1 var(--display); text-transform: uppercase; }
+.room-portal__registration legend { width: 100%; margin: 2px 0 9px; border-top: 1px solid var(--portal-border); padding: 8px 0 0; color: var(--portal-frost); font: 700 19px/1 var(--display); text-transform: uppercase; }
 .room-portal__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-.room-portal__field { display: grid; min-width: 0; gap: 4px; color: var(--text); font-size: .78rem; font-weight: 800; }
-.room-portal__field > span:first-child > small { margin-inline-start: 4px; color: var(--muted); font-size: .69rem; font-weight: 600; }
+.room-portal__field { display: grid; min-width: 0; gap: 4px; color: var(--portal-frost); font-size: .78rem; font-weight: 800; }
+.room-portal__field > span:first-child > small { margin-inline-start: 4px; color: var(--portal-muted); font-size: .69rem; font-weight: 600; }
 
 .room-portal__field > input, .room-portal__field > select, .room-portal__input-wrap {
   min-width: 0;
   min-height: 43px;
-  border: 1px solid #3c4553;
-  border-radius: 5px;
-  background: #1b222d;
-  color: var(--text);
+  border: 1px solid var(--portal-border);
+  border-radius: 4px;
+  background: #0d1828;
+  color: var(--portal-frost);
 }
 
 .room-portal__field > input, .room-portal__field > select, .room-portal__input-wrap input { width: 100%; padding-inline: 9px; font-size: .855rem; font-weight: 650; }
-.room-portal__field input::placeholder, .room-portal__field select:invalid { color: #a7afbb; }
+.room-portal__field input::placeholder, .room-portal__field select:invalid { color: #a4b0c1; }
 .room-portal__field input:disabled, .room-portal__field select:disabled { opacity: .79; }
 
 .room-portal__input-wrap { display: flex; align-items: center; gap: 6px; padding-inline: 8px 4px; }
-.room-portal__input-wrap > svg { flex: none; color: #9fa9b7; }
-.room-portal__input-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px #d9f54620; }
-.room-portal__input-wrap > input { flex: 1; min-width: 0; min-height: 40px; border: 0; outline: none; padding-inline: 0; background: transparent; color: var(--text); }
+.room-portal__input-wrap > svg { flex: none; color: #a7b4c7; }
+.room-portal__input-wrap:focus-within { border-color: var(--portal-gold); box-shadow: 0 0 0 1px #e6b85f30; }
+.room-portal__input-wrap > input { flex: 1; min-width: 0; min-height: 40px; border: 0; outline: none; padding-inline: 0; background: transparent; color: var(--portal-frost); }
 .room-portal__input-wrap > input:focus-visible { outline: none; }
 .room-portal__code input { font-family: ui-monospace, monospace; font-weight: 800; letter-spacing: .045em; text-transform: uppercase; }
-.room-portal__code input:read-only { color: var(--accent); }
+.room-portal__code input:read-only { color: var(--portal-gold); }
 
-.room-portal__eye { display: grid; flex: none; width: 32px; height: 33px; place-items: center; border: 0; border-radius: 4px; padding: 0; background: transparent; color: var(--muted); }
-.room-portal__eye:hover:not(:disabled) { background: #2b3340; color: var(--text); }
+.room-portal__eye { display: grid; flex: none; width: 32px; height: 33px; place-items: center; border: 0; border-radius: 4px; padding: 0; background: transparent; color: var(--portal-muted); }
+.room-portal__eye:hover:not(:disabled) { background: #25344b; color: var(--portal-frost); }
 
-.room-portal__fill { display: flex; width: max-content; max-width: 100%; min-height: 27px; align-items: center; gap: 7px; color: var(--text); font-size: .78rem; font-weight: 750; cursor: pointer; }
-.room-portal__fill input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
-.room-portal__submit { justify-content: space-between; width: 100%; min-height: 45px; margin-top: 1px; }
+.room-portal__fill { display: flex; width: max-content; max-width: 100%; min-height: 27px; align-items: center; gap: 7px; color: var(--portal-frost); font-size: .78rem; font-weight: 750; cursor: pointer; }
+.room-portal__fill input { width: 16px; height: 16px; accent-color: var(--portal-gold); margin: 0; }
+.room-portal .room-portal__submit { justify-content: space-between; width: 100%; min-height: 45px; margin-top: 3px; background: var(--portal-gold); }
+.room-portal .room-portal__submit:hover:not(:disabled) { background: #f3cd83; }
 .room-portal__spectate { width: 100%; }
 
-.room-portal__error { display: flex; align-items: flex-start; gap: 6px; border: 1px solid #6e444c; border-radius: 5px; padding: 8px; background: #2e232b; color: #ffbaca; font-size: .75rem; overflow-wrap: anywhere; }
+.room-portal__error { display: flex; align-items: flex-start; gap: 6px; border: 1px solid #78525e; border-radius: 5px; padding: 8px; background: #33242d; color: #ffbdca; font-size: .75rem; overflow-wrap: anywhere; }
 .room-portal__error > svg { flex: none; }
 .room-portal__spinner { animation: room-portal-spin 800ms linear infinite; }
 @keyframes room-portal-spin { to { transform: rotate(360deg); } }
 
-.room-portal__recent { min-width: 0; border: 1px solid var(--border); border-radius: 6px; background: #141920f5; }
-.room-portal__recent h2 { display: flex; align-items: center; gap: 7px; padding: 10px 12px; color: var(--text); font: 700 20px/1 var(--display); text-transform: uppercase; }
-.room-portal__recent h2 > svg { color: var(--accent); }
-.room-portal__recent ul { max-height: 195px; overflow-y: auto; overscroll-behavior-y: contain; margin: 0; padding: 0; list-style: none; }
-.room-portal__recent li { border-top: 1px solid var(--border); }
-.room-portal__recent button { display: flex; width: 100%; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; border: 0; padding: 8px 12px; background: transparent; color: var(--text); text-align: start; }
-.room-portal__recent button:hover:not(:disabled) { background: #222b32; }
+.room-portal__recent { min-width: 0; border: 1px solid var(--portal-border); border-radius: 6px; background: #101c2c; }
+.room-portal__recent h2 { display: flex; align-items: center; gap: 7px; padding: 10px 12px; color: var(--portal-frost); font: 700 20px/1 var(--display); text-transform: uppercase; }
+.room-portal__recent h2 > svg { color: var(--portal-gold); }
+.room-portal__recent ul { max-height: 180px; overflow-y: auto; overscroll-behavior-y: contain; margin: 0; padding: 0; list-style: none; }
+.room-portal__recent li { border-top: 1px solid var(--portal-border); }
+.room-portal__recent button { display: flex; width: 100%; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; border: 0; padding: 8px 12px; background: transparent; color: var(--portal-frost); text-align: start; }
+.room-portal__recent button:hover:not(:disabled) { background: #1b2a40; }
 .room-portal__recent button:focus-visible { outline-offset: -3px; }
 .room-portal__recent button :is(strong, small) { display: block; overflow-wrap: anywhere; }
 .room-portal__recent strong { font-size: .82rem; }
-.room-portal__recent small { color: var(--muted); font-size: .72rem; }
-.room-portal__recent button > svg { color: var(--accent); }
+.room-portal__recent small { color: var(--portal-muted); font-size: .72rem; }
+.room-portal__recent button > svg { color: var(--portal-gold); }
 
-.room-portal__footer { display: flex; min-height: 55px; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 5px 13px; padding-bottom: 8px; color: var(--muted); font-size: .7rem; }
-.room-portal__footer button { border: 0; border-radius: 3px; padding: 4px 0; background: transparent; color: var(--muted); font-size: inherit; }
-.room-portal__footer button:hover:not(:disabled) { color: var(--text); text-decoration: underline; }
+.room-portal__footer { display: flex; min-height: 56px; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 3px 13px; border-top: 1px solid #b3c1d425; padding-block: 8px; color: var(--portal-muted); font-size: .7rem; }
+.room-portal__footer button { border: 0; border-radius: 3px; padding: 4px 0; background: transparent; color: var(--portal-muted); font-size: inherit; }
+.room-portal__footer button:hover:not(:disabled) { color: var(--portal-frost); text-decoration: underline; }
 
-@media (max-width: 680px) {
-  .room-portal__frame { width: calc(100% - 32px); }
-  .room-portal__art { inset: 0 0 auto; height: 277px; }
-  .room-portal__art img { object-position: 76% 36%; }
-  .room-portal__art::after { background: linear-gradient(0deg, var(--background), #1013191a 64%), linear-gradient(90deg, #101319d8, #1013190f 95%); }
-  .room-portal__top { min-height: 70px; }
-  .room-portal__brand .brand-mark { width: 35px; height: 35px; }
-  .room-portal__brand .brand-type { font-size: 24px; }
-  .room-portal__main { justify-items: center; align-content: start; padding-block: 12px 21px; }
-  .room-portal__card { gap: 12px; padding: clamp(13px, 4vw, 20px); }
-  .room-portal__heading h1 { font-size: clamp(43px, 9.5vw, 56px); }
+@media (max-width: 960px) {
+  .room-portal__frame { width: calc(100% - 52px); }
+  .room-portal__main { grid-template-columns: minmax(0, 1fr) minmax(310px, 375px); gap: 24px; }
+  .room-portal__hero h1 { font-size: clamp(66px, 9.55vw, 91px); }
+  .room-portal__rules { gap: 7px; }
+  .room-portal__rules li + li { padding-left: 7px; }
+}
+
+@media (max-width: 720px) {
+  .room-portal__frame { width: min(510px, calc(100% - 32px)); }
+  .room-portal__art {
+    inset: 0 0 auto;
+    height: min(52vh, 410px);
+    background-image: linear-gradient(0deg, #0c1421 2%, #0c14211a 61%, #0c142151), linear-gradient(90deg, #0c142167, #0c14216c), url('/resenha-arena.webp');
+    background-position: center, center, right center;
+  }
+
+  .room-portal__top { min-height: 64px; }
+  .room-portal__main { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 21px; padding-block: 24px; }
+  .room-portal__kicker { margin-bottom: 10px; font-size: .67rem; letter-spacing: .095em; }
+  .room-portal__hero h1 { font-size: clamp(57px, 11vw, 81px); line-height: .83; }
+  .room-portal__description { margin-top: 12px; line-height: 1.45; }
+  .room-portal__rules { margin-top: 14px; padding-top: 10px; }
+  .room-portal__rules strong { font-size: 20px; }
+  .room-portal__rules li > span { font-size: .68rem; }
+  .room-portal__rules svg { margin-bottom: 1px; }
+  .room-portal__card { gap: 12px; padding: clamp(14px, 4vw, 21px); }
   .room-portal__field > input, .room-portal__field > select, .room-portal__input-wrap input { font-size: 1rem; }
-  .room-portal__code input { font-size: .9rem; }
+  .room-portal--invite .room-portal__hero h1 em { display: inline; }
+  .room-portal--invite .room-portal__hero h1 { font-size: clamp(43px, 9.55vw, 70px); }
 }
 
 @media (max-width: 410px) {
   .room-portal__home { padding-inline: 6px; font-size: .7rem; }
-  .room-portal__tabs > button { font-size: .754rem; }
+  .room-portal__tabs > button { font-size: .74rem; }
   .room-portal__tabs > button > svg, .room-portal__input-wrap > svg { display: none; }
 }
 

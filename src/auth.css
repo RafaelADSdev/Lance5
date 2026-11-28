@@ -71,7 +71,7 @@
 }
 
 .auth-input > svg { flex: none; }
-.auth-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px #d9f54625; }
+.auth-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px #e6b85f25; }
 
 .auth-input input {
   flex: 1;
@@ -124,7 +124,7 @@
   transition: background-color 140ms ease, border-color 140ms ease;
 }
 
-.auth-submit:hover:not(:disabled) { border-color: #edff91; background: #edff91; }
+.auth-submit:hover:not(:disabled) { border-color: var(--accent-bright); background: var(--accent-bright); }
 .auth-submit:disabled { opacity: .66; }
 
 .auth-switch { padding-top: 17px; border-top: 1px solid var(--border); color: var(--muted); font-size: .825rem; }

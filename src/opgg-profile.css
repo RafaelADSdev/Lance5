@@ -33,7 +33,7 @@
 }
 
 .opgg-tabs button:hover { background: var(--opgg-surface); color: var(--text); }
-.opgg-tabs button[aria-selected="true"] { border-color: var(--accent); background: #d9f5460c; color: var(--accent); }
+.opgg-tabs button[aria-selected="true"] { border-color: var(--accent); background: #e6b85f12; color: var(--accent); }
 .opgg-tabs button svg { flex: none; }
 
 .opgg-panel { min-width: 0; padding-top: 14px; }

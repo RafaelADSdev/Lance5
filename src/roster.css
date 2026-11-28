@@ -1,11 +1,11 @@
 .roster-panel,
 .roster-dialog {
-  --roster-bg: #11141b;
-  --roster-line: var(--border, #292e39);
-  --roster-field: #171b24;
+  --roster-bg: var(--surface-deep);
+  --roster-line: var(--border);
+  --roster-field: var(--surface);
   --roster-text: var(--text, #f2f3f6);
   --roster-muted: var(--muted, #a2aab8);
-  --roster-accent: var(--accent, #d9f546);
+  --roster-accent: var(--accent);
   color: var(--roster-text);
 }
 
@@ -73,13 +73,13 @@
 .roster-button--primary {
   border-color: var(--roster-accent);
   background: var(--roster-accent);
-  color: #151806;
+  color: var(--accent-ink);
 }
 
 .roster-button--primary:hover {
-  border-color: #e9ff80;
-  background: #e9ff80;
-  color: #151806;
+  border-color: var(--accent-bright);
+  background: var(--accent-bright);
+  color: var(--accent-ink);
 }
 
 .roster-button:disabled, .roster-icon-button:disabled {
@@ -113,10 +113,10 @@
   height: 42px;
   overflow: hidden;
   place-items: center;
-  border: 1px solid #3b4340;
+  border: 1px solid #594938;
   border-radius: 6px;
-  background: #242b27;
-  color: #d9f546;
+  background: var(--accent-surface);
+  color: var(--roster-accent, var(--accent));
   font-family: var(--display, 'Barlow Condensed', sans-serif);
   font-size: 1.15rem;
   font-weight: 700;

@@ -1,19 +1,31 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
-  ArrowDownRight, ArrowRight, ChevronLeft, ChevronRight, Clock3, Coins, Crown, Gavel, Link2, Play,
-  SkipForward, Trophy, Users, UserRoundPlus,
+  Activity, ArrowDownRight, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Clock3, Coins, Crown, Gavel,
+  Link2, Play, Radio, SkipForward, Trophy, Users, UserRoundPlus,
 } from 'lucide-react';
-import { Avatar, LaneBadge } from './Roster.jsx';
+import { Avatar, LaneBadge, ProfileDialog } from './Roster.jsx';
 import './auction-turns.css';
 
 const teamSize = 5;
 const lotDurationMs = 10_000;
+const bidIncrements = [1, 2, 5, 10];
+
+function bidCeiling(team) {
+  if (!team) return 0;
+  const openSlots = teamSize - 1 - team.players.length;
+  return openSlots > 0 ? team.balance - (openSlots - 1) : 0;
+}
+
+function coins(amount) {
+  return amount + (amount === 1 ? ' moeda' : ' moedas');
+}
 
 function Spotlight({ room, viewer, onAdd, onInvite, onTeams, onAction, busy }) {
   const organizer = viewer.role === 'organizer';
   const count = room.players.length - room.teams.length;
   const ready = room.teams.length >= 2 && count > 0 && count <= room.teams.length * (teamSize - 1);
   let button;
+  let secondary;
   let instruction;
 
   if (room.status === 'complete') {
@@ -27,6 +39,7 @@ function Spotlight({ room, viewer, onAdd, onInvite, onTeams, onAction, busy }) {
     instruction = 'A ordem dos jogadores será sorteada. O relógio volta a 10 segundos a cada lance.';
   } else if (organizer && room.access === 'password' && !room.demo && room.players.length === 0) {
     button = <button className="button primary" onClick={onInvite}><Link2 size={17} /> Convidar jogadores <ArrowRight size={16} /></button>;
+    secondary = <button className="button secondary" onClick={onAdd}><UserRoundPlus size={17} aria-hidden="true" /> Cadastrar jogador</button>;
     instruction = 'Compartilhe o código e a senha. A galera se cadastra ao entrar na sala.';
   } else if (organizer) {
     button = <button className="button primary" onClick={onAdd}>{room.players.length ? <Users size={17} /> : <UserRoundPlus size={17} />} {room.players.length ? 'Gerenciar jogadores' : 'Cadastrar jogadores'} <ArrowRight size={16} /></button>;
@@ -41,7 +54,7 @@ function Spotlight({ room, viewer, onAdd, onInvite, onTeams, onAction, busy }) {
         <div className="spotlight-label">{room.status === 'complete' ? <Trophy size={15} /> : <Gavel size={15} />} {room.status === 'complete' ? 'LEILÃO ENCERRADO' : 'PREPARAÇÃO DO DRAFT'}</div>
         <h2 id="spotlight-heading">{room.status === 'complete' ? <>TIMES<br /><em>DEFINIDOS.</em></> : <>O DRAFT<br /><em>COMEÇA AQUI.</em></>}</h2>
         <p>{instruction}</p>
-        {button}
+        {secondary ? <div className="spotlight-actions">{button}{secondary}</div> : button}
       </div>
       <ArrowDownRight className="spotlight-corner" size={27} strokeWidth={1.4} aria-hidden="true" />
     </section>
@@ -113,59 +126,155 @@ function TurnBoard({ room, find }) {
   );
 }
 
-function Lot({ room, clockOffset, player, find, viewer, onAction, busy }) {
+function BidControls({ room, captain, team, remaining, myTurn, busy, onBid, onPass }) {
   const [amount, setAmount] = useState('');
-  const remaining = useLotTimer(room.deadlineAt, clockOffset);
-  const minimum = (room.bid?.amount ?? 0) + 1;
-  const currentTeam = room.teams.find((team) => team.captainId === room.turnCaptainId);
-  const captain = find(room.turnCaptainId);
-  const maximum = currentTeam ? currentTeam.balance - (teamSize - 2 - currentTeam.players.length) : 0;
-  const leader = room.bid && find(room.bid.captainId);
-  const myTurn = viewer.role === 'captain' && viewer.captainId === room.turnCaptainId;
-  const canAct = Boolean(currentTeam && (myTurn || viewer.role === 'organizer') && maximum >= minimum);
-  const controlsDisabled = busy || remaining <= 0;
-  const lotNumber = room.history.length + 1;
-  const lotTotal = lotNumber + room.upcomingCount;
-  let statusMessage = 'Aguardando o fim da contagem.';
-  if (remaining <= 0) statusMessage = 'Encerrando o lote…';
-  else if (captain) statusMessage = 'Vez de ' + captain.nick + '.';
-
-  useEffect(() => {
-    setAmount('');
-  }, [room.turnVersion]);
-
-  function actOnTurn(type, bidAmount) {
-    if (!canAct || controlsDisabled) return;
-    void onAction({ type, captainId: currentTeam.captainId, playerId: player.id, turnVersion: room.turnVersion, amount: bidAmount });
-  }
+  const limitId = useId();
+  const current = room.bid?.amount ?? 0;
+  const minimum = current + 1;
+  const maximum = bidCeiling(team);
+  const disabled = busy || remaining <= 0;
 
   function submit(event) {
     event.preventDefault();
     const next = amount === '' ? minimum : Number(amount);
-    if (Number.isInteger(next) && next >= minimum && next <= maximum) actOnTurn('bid', next);
+    if (Number.isInteger(next) && next >= minimum && next <= maximum) onBid(next);
   }
 
   return (
-    <section className="lot panel" aria-labelledby="lot-heading">
-      <div className="lot-top"><span><Gavel size={15} /> EM LEILÃO</span><div className="lot-round-info"><span>LOTE {String(lotNumber).padStart(2, '0')} / {String(lotTotal).padStart(2, '0')}</span><LotClock remaining={remaining} /></div></div>
-      <div className="lot-feature">
-        <div className="lot-profile"><Avatar player={player} /><div><h2 id="lot-heading">{player.nick}</h2><div className="lot-tags"><LaneBadge lane={player.lane} fill={player.fill} />{player.riotId && <span>{player.riotId}</span>}</div></div></div>
-        <div className="lot-bid" aria-live="polite"><span>MAIOR LANCE</span><strong><Coins size={24} /> {room.bid?.amount ?? 0}</strong><span>{leader ? 'Time de ' + leader.nick : 'Aguardando lances'}</span></div>
+    <form className="draft-bids" onSubmit={submit}>
+      <div className="draft-bids__heading">
+        <p aria-live="polite">{remaining <= 0 ? 'Encerrando o lote…' : myTurn ? 'Sua vez de dar lance' : 'Vez de ' + captain?.nick}</p>
+        <span><Coins size={15} aria-hidden="true" /> Saldo: {coins(team.balance)}</span>
       </div>
-      <TurnBoard room={room} find={find} />
-      {canAct ? (
-        <form className="bid-form" onSubmit={submit}>
-          <p className="bid-turn" aria-live="polite">{remaining <= 0 ? 'Encerrando o lote…' : myTurn ? 'Sua vez de dar lance' : 'Vez de ' + captain?.nick}</p>
-          <label>Lance em moedas<input type="number" min={minimum} max={maximum} step="1" value={amount} placeholder={String(minimum)} disabled={controlsDisabled} aria-describedby="bid-limit" onChange={(event) => setAmount(event.target.value)} /></label>
-          <div className="turn-actions">
-            <button className="button primary" type="submit" disabled={controlsDisabled}><Gavel size={17} /> Dar lance</button>
-            <button className="button secondary" type="button" disabled={controlsDisabled} onClick={() => actOnTurn('passTurn')}><SkipForward size={17} /> Passar a vez</button>
+      <div className="draft-bids__quick" role="group" aria-label="Lances rápidos" aria-describedby={limitId}>
+        {bidIncrements.map((step) => {
+          const next = current + step;
+          return (
+            <button key={step} className="draft-bids__quick-button" type="button" onClick={() => onBid(next)}
+              disabled={disabled || next > maximum} aria-label={'+' + step + ': ofertar ' + coins(next)}>
+              <strong>+{step}</strong><small>{coins(next)}</small>
+            </button>
+          );
+        })}
+        <button className="draft-bids__quick-button draft-bids__quick-button--max" type="button"
+          disabled={disabled} onClick={() => onBid(maximum)} aria-label={'Máximo: ofertar ' + coins(maximum)}>
+          <strong>Máximo</strong><small>{coins(maximum)}</small>
+        </button>
+      </div>
+      <div className="draft-bids__custom">
+        <label>Lance em moedas<input type="number" min={minimum} max={maximum} step="1" value={amount}
+          placeholder={String(minimum)} disabled={disabled} aria-describedby={limitId} onChange={(event) => setAmount(event.target.value)} /></label>
+        <button className="button primary" type="submit" disabled={disabled}><Gavel size={17} aria-hidden="true" /> Dar lance</button>
+        <button className="button secondary" type="button" disabled={disabled} onClick={onPass}><SkipForward size={17} aria-hidden="true" /> Passar a vez</button>
+      </div>
+      <p id={limitId} className="draft-bids__limit">Lance de {minimum} a {maximum} moedas</p>
+    </form>
+  );
+}
+
+function Lot({ room, clockOffset, player, find, viewer, onAction, onProfile, busy }) {
+  const remaining = useLotTimer(room.deadlineAt, clockOffset);
+  const minimum = (room.bid?.amount ?? 0) + 1;
+  const currentTeam = room.teams.find((team) => team.captainId === room.turnCaptainId);
+  const captain = find(room.turnCaptainId);
+  const maximum = bidCeiling(currentTeam);
+  const leader = room.bid && find(room.bid.captainId);
+  const myTurn = viewer.role === 'captain' && viewer.captainId === room.turnCaptainId;
+  const canAct = Boolean(currentTeam && (myTurn || viewer.role === 'organizer') && maximum >= minimum);
+  const lotNumber = room.history.length + 1;
+  const lotTotal = lotNumber + (room.upcomingCount ?? 0);
+  let statusMessage = 'Aguardando o fim da contagem.';
+  if (remaining <= 0) statusMessage = 'Encerrando o lote…';
+  else if (captain) statusMessage = 'Vez de ' + captain.nick + '.';
+
+  function actOnTurn(type, bidAmount) {
+    if (!canAct || busy || room.deadlineAt <= Date.now() + clockOffset) return;
+    if (type === 'bid' && (!Number.isInteger(bidAmount) || bidAmount < minimum || bidAmount > maximum)) return;
+    void onAction({ type, captainId: currentTeam.captainId, playerId: player.id, turnVersion: room.turnVersion, amount: bidAmount });
+  }
+
+  return (
+    <section className="draft-stage" aria-labelledby="lot-heading">
+      <header className="draft-stage__header">
+        <span className="draft-stage__live"><Radio size={16} aria-hidden="true" /> Em leilão</span>
+        <span>Lote {String(lotNumber).padStart(2, '0')} / {String(lotTotal).padStart(2, '0')}</span>
+      </header>
+      <div className="draft-stage__showcase">
+        <div className="draft-stage__player">
+          <div className="draft-stage__portrait"><Avatar player={player} className="draft-stage__avatar" /></div>
+          <div className="draft-stage__identity">
+            <h2 id="lot-heading">{player.nick}</h2>
+            <LaneBadge lane={player.lane} fill={player.fill} />
+            {player.riotId && <div className="draft-stage__riot">
+              <span>{player.riotId}</span>
+              <button className="draft-stage__profile" type="button" onClick={() => onProfile(player)}
+                aria-label={'Ver perfil de ' + player.nick + ' no OP.GG'}><Activity size={14} aria-hidden="true" /> OP.GG</button>
+            </div>}
           </div>
-          <p id="bid-limit" className="bid-limit">Lance de {minimum} a {maximum} moedas</p>
-        </form>
+        </div>
+        <div className="draft-stage__status">
+          <div className="draft-stage__price" aria-live="polite" aria-atomic="true">
+            <span>Maior lance</span>
+            <strong>{room.bid?.amount ?? 0}<Coins size={26} aria-hidden="true" /></strong>
+            <small>{leader ? 'Time de ' + leader.nick : 'Aguardando lances'}</small>
+          </div>
+          <LotClock remaining={remaining} />
+        </div>
+      </div>
+      {canAct ? (
+        <BidControls key={room.turnVersion} room={room} captain={captain} team={currentTeam} remaining={remaining}
+          myTurn={myTurn} busy={busy} onBid={(next) => actOnTurn('bid', next)} onPass={() => actOnTurn('passTurn')} />
       ) : (
-        <p className="lot-message" aria-live="polite">{statusMessage}</p>
+        <p className="draft-stage__waiting" aria-live="polite">{statusMessage}</p>
       )}
+      <TurnBoard room={room} find={find} />
+    </section>
+  );
+}
+
+function LiveTeams({ room, find, onTeams }) {
+  return (
+    <section className="draft-teams" aria-labelledby="draft-teams-heading">
+      <div className="draft-teams__header">
+        <Crown size={18} aria-hidden="true" /><h2 id="draft-teams-heading">Times no leilão</h2>
+        <button className="draft-teams__link" type="button" onClick={onTeams}>Ver times <ChevronRight size={14} aria-hidden="true" /></button>
+      </div>
+      <div className="draft-teams__list">
+        {room.teams.map((team) => {
+          const captain = find(team.captainId);
+          const theirTurn = team.captainId === room.turnCaptainId;
+          const selected = team.players.length + 1;
+          return (
+            <details key={team.captainId} className={theirTurn ? 'is-current' : undefined} open={theirTurn || undefined}>
+              <summary>
+                <Avatar player={captain} />
+                <span className="draft-teams__captain"><strong>{captain?.nick}</strong><small>{selected} / {teamSize} no time</small></span>
+                <span className="draft-teams__balance"><Coins size={15} aria-hidden="true" /> {coins(team.balance)}</span>
+                <ChevronDown className="draft-teams__chevron" size={16} aria-hidden="true" />
+              </summary>
+              <ul className="draft-teams__slots" aria-label={'Escalação do time de ' + captain?.nick}>
+                <li>
+                  <div className="draft-teams__member"><Crown size={15} aria-hidden="true" /><strong>{captain?.nick}</strong></div>
+                  <LaneBadge lane={captain?.lane} fill={captain?.fill} />
+                </li>
+                {team.players.map(({ playerId, price }) => {
+                  const member = find(playerId);
+                  return (
+                    <li key={playerId}>
+                      <div className="draft-teams__member"><Avatar player={member} /><strong>{member?.nick}</strong></div>
+                      <LaneBadge lane={member?.lane} fill={member?.fill} />
+                      <small>{coins(price)}</small>
+                    </li>
+                  );
+                })}
+                {Array.from({ length: Math.max(0, teamSize - selected) }, (_, index) => (
+                  <li key={'vacancy-' + index} className="draft-teams__vacancy"><span aria-hidden="true" /> Vaga livre</li>
+                ))}
+              </ul>
+            </details>
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -206,20 +315,23 @@ function Results({ room, find }) {
   );
 }
 
-export function Auction({ room, clockOffset = 0, viewer, onAdd, onInvite, onTeams, onAction, busy }) {
+export function Auction({ room, clockOffset = 0, viewer, token, sessionToken, onAdd, onInvite, onTeams, onAction, busy }) {
+  const [profile, setProfile] = useState(null);
   const players = new Map(room.players.map((player) => [player.id, player]));
   const find = (id) => players.get(id);
   const current = find(room.currentId);
+  const live = room.status === 'live' && current;
 
   return (
-    <div className="arena">
-      {room.status === 'live' && current ?
-        <Lot key={current.id} room={room} clockOffset={clockOffset} player={current} find={find} viewer={viewer} onAction={onAction} busy={busy} /> :
+    <div className={'arena' + (live ? ' arena--live' : '')}>
+      {live ?
+        <Lot key={current.id} room={room} clockOffset={clockOffset} player={current} find={find} viewer={viewer} onAction={onAction} onProfile={setProfile} busy={busy} /> :
         <Spotlight room={room} viewer={viewer} onAdd={onAdd} onInvite={onInvite} onTeams={onTeams} onAction={onAction} busy={busy} />}
       <aside className="arena-side" aria-label="Capitães e arremates">
-        <Captains room={room} find={find} onTeams={onTeams} />
+        {live ? <LiveTeams room={room} find={find} onTeams={onTeams} /> : <Captains room={room} find={find} onTeams={onTeams} />}
         <Results room={room} find={find} />
       </aside>
+      {profile && <ProfileDialog roomId={room.id} player={profile} token={token} sessionToken={sessionToken} onClose={() => setProfile(null)} />}
     </div>
   );
 }

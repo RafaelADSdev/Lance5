@@ -21,8 +21,8 @@ const viewerLabels = { captain: 'Capitão', player: 'Jogador', spectator: 'Espec
 function Brand({ onClick }) {
   return (
     <button className="brand" onClick={onClick} aria-label="Resenha Draft, sala de leilão">
-      <span className="brand-mark"><Swords size={22} strokeWidth={2.7} /></span>
-      <span className="brand-type">RESENHA <em>DRAFT</em><small>LEAGUE OF LEGENDS</small></span>
+      <span className="brand-mark"><Swords size={21} strokeWidth={2} /></span>
+      <span className="brand-type">Resenha <em>Draft</em></span>
     </button>
   );
 }
@@ -50,7 +50,7 @@ function Header({ room, viewer, tab, setTab, onInvite, onRename, onNew, user, pa
                 <button onClick={() => { menu.current.open = false; onNew(); }}><Plus size={16} /> Nova sala</button>
               </div>
             </details> : room && <span className="room-code spectator-code"><Radio size={14} /> {room.id}</span>}
-            {room && (!passwordRoom || !room.demo) && <button className="button primary invite-button" aria-label="Convidar" onClick={onInvite}><Link2 size={17} /><span>Convidar</span></button>}
+            {room && (!passwordRoom || !room.demo) && <button className="button secondary invite-button" aria-label="Convidar" onClick={onInvite}><Link2 size={17} /><span>Convidar</span></button>}
             {passwordRoom && <button className="icon-button account-menu rooms-shortcut" type="button" aria-label="Minhas salas" title="Minhas salas" onClick={() => onRooms()}><DoorOpen size={18} /></button>}
             {user && <details className="room-menu account-menu" ref={accountMenu}>
               <summary aria-label="Minha conta" title="Minha conta"><UserRound size={17} /></summary>
@@ -203,6 +203,7 @@ function DraftApp({ auth, entry, onRooms, onRoomSwitch, onRejoin, onSnapshot, on
   const room = snapshot?.room;
   const viewer = snapshot?.viewer;
   const page = tabs.find((item) => item.id === tab);
+  const liveAuction = tab === 'auction' && room?.status === 'live';
   const switching = legacySwitching || roomSwitching;
 
   useEffect(() => { document.title = (user && !inRoom ? 'Minhas salas' : page.label) + ' • Resenha Draft'; }, [inRoom, page, user]);
@@ -284,11 +285,11 @@ function DraftApp({ auth, entry, onRooms, onRoomSwitch, onRejoin, onSnapshot, on
       <Header room={room} viewer={viewer} tab={tab} setTab={navigate} onInvite={() => setModal('invite')} onRename={() => { setName(room.name); setModal('rename'); }} onNew={() => entry ? showRooms('create') : onPortal('create')} user={user} passwordRoom={Boolean(entry)} onRooms={showRooms} onSignOut={() => void auth.signOut().catch((error) => setNotice(error.message))} />
       <main className="page-shell" id="main">
         {room ? <>
-          <div className="page-heading">
+          <div className={'page-heading' + (liveAuction ? ' page-heading-live' : '')}>
             <div>
               <p className="eyebrow"><Trophy size={14} /> {room.name}</p>
               <h1>{page.label}</h1>
-              <p className="page-description">{page.description}</p>
+              {!liveAuction && <p className="page-description">{page.description}</p>}
             </div>
             <div className="heading-actions">
               {room.demo && room.status === 'complete' && viewer.role === 'organizer' && <button className="button secondary compact" disabled={switching} onClick={() => void switchRoom('fresh-demo')}><RotateCcw size={16} /> Reiniciar demonstração</button>}
@@ -301,7 +302,7 @@ function DraftApp({ auth, entry, onRooms, onRoomSwitch, onRejoin, onSnapshot, on
           {room.demo && <div className="connection-note demo-note"><FlaskConical size={17} /> Esta é uma sala de demonstração com jogadores fictícios.</div>}
           {accessNote && <div className="connection-note" role="status"><CircleAlert size={17} /> {accessNote}</div>}
           {connectionError && <div className="connection-note" role="status"><CircleAlert size={17} /> Conexão interrompida. Tentando reconectar.</div>}
-          {tab === 'auction' && <><Auction room={room} clockOffset={snapshot.clockOffset} viewer={viewer} onAdd={auctionPlayers} onInvite={() => setModal('invite')} onTeams={() => navigate('teams')} onAction={action} busy={busy} /><Rules /></>}
+          {tab === 'auction' && <><Auction room={room} clockOffset={snapshot.clockOffset} viewer={viewer} token={token} sessionToken={sessionToken} onAdd={auctionPlayers} onInvite={() => setModal('invite')} onTeams={() => navigate('teams')} onAction={action} busy={busy} /><Rules /></>}
           {tab === 'players' && <PlayersView room={room} viewer={viewer} token={token} sessionToken={sessionToken} busy={busy} onEdit={edit}
             onSetCaptain={(person) => action({ type: 'upsertPlayer', player: { ...person, captain: !person.captain } })}
             onRemove={(id) => act({ type: 'removePlayer', id })} />}

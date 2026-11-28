@@ -132,7 +132,7 @@ function opggUrl(riotId) {
   return `https://op.gg/pt/lol/summoners/br/${name}-${tag}`;
 }
 
-function ProfileDialog({ roomId, player, token, sessionToken, onClose }) {
+export function ProfileDialog({ roomId, player, token, sessionToken, onClose }) {
   const headers = useMemo(() => roomHeaders(token, sessionToken), [token, sessionToken]);
   return (
     <DialogFrame className="roster-dialog--opgg" title="Perfil no OP.GG" onClose={onClose}>

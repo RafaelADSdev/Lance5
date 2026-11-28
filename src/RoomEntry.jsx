@@ -25,7 +25,7 @@ export function RoomEntry({ renderRoom, renderLegacy }) {
   const [route, setRoute] = useState(currentRoute);
   const [entries, setEntries] = useState(loadEntries);
   const [lookup, setLookup] = useState(null);
-  const [tab, setTab] = useState('join');
+  const [tab, setTab] = useState('create');
   const entriesRef = useRef(entries);
   const entry = route.id ? entries[route.id] : null;
   const resolved = lookup?.id === route.id ? lookup : null;
@@ -41,8 +41,8 @@ export function RoomEntry({ renderRoom, renderLegacy }) {
     setRoute(currentRoute());
   }
 
-  function home(initialTab = 'join') {
-    setTab(initialTab === 'create' ? 'create' : 'join');
+  function home(initialTab = 'create') {
+    setTab(initialTab === 'join' ? 'join' : 'create');
     navigate('/');
   }
 
@@ -51,10 +51,18 @@ export function RoomEntry({ renderRoom, renderLegacy }) {
   }
 
   useEffect(() => {
-    const onPop = () => { setTab('join'); setRoute(currentRoute()); };
+    const onPop = () => { setTab('create'); setRoute(currentRoute()); };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+
+  useEffect(() => {
+    const { id } = route;
+    const previous = id && entriesRef.current[id];
+    if (previous && !previous.demo) {
+      storeEntries({ ...entriesRef.current, [id]: { ...previous, lastOpenedAt: Date.now() } });
+    }
+  }, [route.id, storeEntries]);
 
   useEffect(() => {
     if (!route.id || entry || route.legacy) return;
@@ -123,6 +131,9 @@ export function RoomEntry({ renderRoom, renderLegacy }) {
 
   if (route.legacy || (!entry && resolved?.mode === 'legacy')) return renderLegacy({ onPortal: home });
   if (entry) return renderRoom({ entry, onRooms: home, onRoomSwitch: switchRoom, onRejoin: rejoin, onSnapshot: updateEntry });
-  return <RoomPortal key={route.id ?? tab} roomId={route.id} rooms={Object.values(entries).filter((item) => !item.demo)}
+  const recentRooms = Object.values(entries).reverse().filter((item) => !item.demo)
+    .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))
+    .map(({ id, name, role }) => ({ id, name, role }));
+  return <RoomPortal key={route.id ?? tab} roomId={route.id} rooms={recentRooms}
     initialTab={tab} onCreate={create} onJoin={join} onOpen={open} onHome={home} onLegacy={() => navigate('/salas-antigas')} error={resolved?.error} />;
 }

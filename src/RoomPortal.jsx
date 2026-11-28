@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, Gavel, Hash, History, Link2, LoaderCircle, LockKeyhole, Plus, Swords } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleAlert, Clock3, Coins, Eye, EyeOff, Gavel, Hash, History, Link2, LoaderCircle, LockKeyhole, Plus, Swords, Users } from 'lucide-react';
 import './room-portal.css';
 
 const lanes = [
@@ -11,6 +11,30 @@ const roomRoles = { organizer: 'Organizador', captain: 'Capitão', player: 'Joga
 const roomCodePattern = '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{8}';
 const validRoomCode = new RegExp(`^${roomCodePattern}$`);
 const passwordMinimum = 6;
+const auctionRules = [
+  { icon: Coins, title: '25 moedas', detail: 'Saldo de cada capitão' },
+  { icon: Users, title: '5 por time', detail: 'Capitão e 4 jogadores' },
+  { icon: Clock3, title: '10 segundos', detail: 'O relógio reinicia a cada lance' },
+];
+
+function PortalHero() {
+  return (
+    <section className="room-portal__hero" aria-labelledby="portal-heading">
+      <p className="room-portal__kicker">Leilão de League of Legends</p>
+      <h1 id="portal-heading">Monte seu <em>time.</em></h1>
+      <p className="room-portal__description">Reúna a galera e monte as equipes em um leilão de jogadores.</p>
+      <ul className="room-portal__rules" aria-label="Regras do leilão">
+        {auctionRules.map(({ icon: Icon, title, detail }) => (
+          <li key={title}>
+            <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+            <strong>{title}</strong>
+            <span>{detail}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 function PasswordField({ creating, disabled, autoFocus = false }) {
   const [visible, setVisible] = useState(false);
@@ -21,7 +45,7 @@ function PasswordField({ creating, disabled, autoFocus = false }) {
       <label htmlFor={id}>Senha da sala</label>
       <div className="room-portal__input-wrap">
         <LockKeyhole size={16} aria-hidden="true" />
-        <input id={id} name="password" type={visible ? 'text' : 'password'} placeholder={creating ? `Pelo menos ${passwordMinimum} caracteres` : 'Informe a senha'}
+        <input id={id} name="password" type={visible ? 'text' : 'password'} placeholder={creating ? `Pelo menos ${passwordMinimum} caracteres` : 'Sua senha'}
           autoComplete={creating ? 'new-password' : 'off'} minLength={creating ? passwordMinimum : undefined} maxLength={128} required disabled={disabled} autoFocus={autoFocus} />
         <button className="room-portal__eye" type="button" aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'} disabled={disabled} onClick={() => setVisible((previous) => !previous)}>
           {visible ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
@@ -46,7 +70,7 @@ function RegistrationFields({ disabled }) {
         <label className="room-portal__field">
           <span>Lane principal</span>
           <select name="lane" value={lane} onChange={(event) => setLane(event.target.value)} required>
-            <option value="" disabled>Selecione a lane</option>
+            <option value="" disabled>Selecione</option>
             {lanes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
@@ -128,7 +152,7 @@ function RecentRooms({ rooms, onOpen, busy }) {
   );
 }
 
-export function RoomPortal({ roomId, rooms = [], onCreate, onJoin, onOpen, onHome, onLegacy, initialTab = 'join', error }) {
+export function RoomPortal({ roomId, rooms = [], onCreate, onJoin, onOpen, onHome, onLegacy, initialTab = 'create', error }) {
   const [selected, setSelected] = useState(initialTab);
   const [busy, setBusy] = useState('');
   const [issue, setIssue] = useState('');
@@ -161,7 +185,7 @@ export function RoomPortal({ roomId, rooms = [], onCreate, onJoin, onOpen, onHom
   function navigateTabs(event) {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || busy) return;
     event.preventDefault();
-    const next = event.key === 'Home' ? 'join' : event.key === 'End' ? 'create' : (creating ? 'join' : 'create');
+    const next = event.key === 'Home' ? 'create' : event.key === 'End' ? 'join' : (creating ? 'join' : 'create');
     select(next);
     (next === 'create' ? createTab : joinTab).current?.focus();
   }
@@ -215,32 +239,33 @@ export function RoomPortal({ roomId, rooms = [], onCreate, onJoin, onOpen, onHom
     onSubmit={submit} busy={busy === 'form'} spectatorAllowed={spectatorAllowed} onCodeChange={() => setSpectatorAllowed(false)} />;
 
   return (
-    <div className="room-portal">
-      <div className="room-portal__art" aria-hidden="true"><img src="/draft-cover.webp" alt="" /></div>
+    <div className={`room-portal${roomId ? ' room-portal--invite' : ''}`}>
+      <div className="room-portal__art" aria-hidden="true" />
       <header className="room-portal__frame room-portal__top">
         <div className="room-portal__brand">
-          <span className="brand-mark"><Swords size={22} strokeWidth={2.6} aria-hidden="true" /></span>
-          <span className="brand-type">RESENHA <em>DRAFT</em><small>LEAGUE OF LEGENDS</small></span>
+          <span className="brand-mark"><Swords size={21} strokeWidth={2} aria-hidden="true" /></span>
+          <span className="brand-type">Resenha <em>Draft</em></span>
         </div>
-        {roomId && onHome && <button type="button" className="room-portal__home" onClick={onHome} disabled={Boolean(busy)}><ArrowLeft size={15} aria-hidden="true" /> Voltar ao início</button>}
+        {roomId && onHome && <button type="button" className="room-portal__home" onClick={() => onHome()} disabled={Boolean(busy)}><ArrowLeft size={15} aria-hidden="true" /> Voltar ao início</button>}
       </header>
       <main className="room-portal__frame room-portal__main">
+        <PortalHero />
         <div className="room-portal__column">
-          <section className="room-portal__card" aria-labelledby="portal-heading">
-            <div className="room-portal__heading">
-              {roomId && <p className="room-portal__invite"><Link2 size={15} aria-hidden="true" /> Convite de sala</p>}
-              <h1 id="portal-heading">{creating ? <>Crie sua <em>sala</em></> : <>Entre no <em>draft</em></>}</h1>
-              <p>{creating ? 'Defina uma senha para compartilhar com a galera.' : 'Use o código e a senha da sala para participar.'}</p>
-            </div>
+          <section className="room-portal__card" aria-labelledby="portal-access-heading">
             {!roomId && (
               <div className="room-portal__tabs" role="tablist" aria-label="Acesso à sala" onKeyDown={navigateTabs}>
-                <button id={`${id}-join-tab`} role="tab" aria-selected={!creating} aria-controls={`${id}-join-panel`} tabIndex={creating ? -1 : 0}
-                  ref={joinTab} disabled={Boolean(busy)} onClick={() => select('join')} type="button"><Gavel size={16} aria-hidden="true" /> Entrar em uma sala</button>
                 <button id={`${id}-create-tab`} role="tab" aria-selected={creating} aria-controls={`${id}-create-panel`} tabIndex={creating ? 0 : -1}
                   ref={createTab} disabled={Boolean(busy)} onClick={() => select('create')} type="button"><Plus size={17} aria-hidden="true" /> Criar sala</button>
+                <button id={`${id}-join-tab`} role="tab" aria-selected={!creating} aria-controls={`${id}-join-panel`} tabIndex={creating ? -1 : 0}
+                  ref={joinTab} disabled={Boolean(busy)} onClick={() => select('join')} type="button"><Gavel size={16} aria-hidden="true" /> Entrar em uma sala</button>
               </div>
             )}
-            {roomId ? form : ['join', 'create'].map((tab) => (
+            <div className="room-portal__heading">
+              {roomId && <p className="room-portal__invite"><Link2 size={15} aria-hidden="true" /> Convite de sala</p>}
+              <h2 id="portal-access-heading">{roomId ? 'Entre pelo convite' : creating ? 'Organize a resenha' : 'Participe do leilão'}</h2>
+              <p>{roomId ? 'Informe a senha da sala e faça seu cadastro.' : creating ? 'Defina uma senha para compartilhar com a galera.' : 'Use o código e a senha da sala para participar.'}</p>
+            </div>
+            {roomId ? form : ['create', 'join'].map((tab) => (
               <div key={tab} id={`${id}-${tab}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}-tab`} hidden={mode !== tab}>
                 {mode === tab && form}
               </div>
