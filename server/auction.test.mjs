@@ -97,6 +97,7 @@ test('resets only for accepted bids, rejects stale turns, and advances with no v
   const captainTokens = [invites.captains[first], invites.captains[second]];
   assert.equal(room.demo, true);
   assert.equal(room.players.length, 10);
+  assert.equal(room.upcomingCount, 0);
   assert.deepEqual(room.teams.map((team) => team.balance), [25, 25]);
   assert.equal((await roomRequest()).data.invites, undefined);
   assert.equal((await roomRequest({ token: captainTokens[0] })).data.viewer.captainId, first);
@@ -106,8 +107,24 @@ test('resets only for accepted bids, rejects stale turns, and advances with no v
   })).headers.get('x-server-time'), String(clock.now()));
 
   const { data: opening } = await action({ type: 'start' });
-  const order = [opening.room.currentId, ...opening.room.queue];
+  const roomFile = join(directory, data.roomId + '.json');
+  const { room: storedOpening } = JSON.parse(await readFile(roomFile, 'utf8'));
+  const order = [storedOpening.currentId, ...storedOpening.queue];
+  assert.equal(opening.room.currentId, order[0]);
   assert.deepEqual(new Set(order), new Set(room.players.filter((player) => !player.captain).map(({ id }) => id)));
+  assert.equal(order.length, new Set(order).size);
+  assert.deepEqual(opening.room.queue, []);
+  assert.equal(opening.room.upcomingCount, order.length - 1);
+  for (const options of [
+    {},
+    { token: captainTokens[0] },
+    { token: data.token, headers: { 'If-None-Match': `W/"${data.roomId}-${opening.revision}-organizer-"` } },
+  ]) {
+    const visible = await roomRequest(options);
+    assert.equal(visible.status, 200);
+    assert.deepEqual(visible.data.room.queue, []);
+    assert.equal(visible.data.room.upcomingCount, order.length - 1);
+  }
   assert.equal(opening.serverTime, clock.now());
   assert.equal(opening.room.deadlineAt, clock.now() + 10_000);
   assert.equal(opening.room.turnCaptainId, first);
@@ -127,6 +144,8 @@ test('resets only for accepted bids, rejects stale turns, and advances with no v
   ]);
   assert.deepEqual(sameAmount.map((response) => response.status).sort(), [200, 409]);
   const bidRoom = sameAmount.find((response) => response.status === 200).data.room;
+  assert.deepEqual(bidRoom.queue, []);
+  assert.equal(bidRoom.upcomingCount, order.length - 1);
   assert.deepEqual(bidRoom.bid, { captainId: first, amount: 4 });
   assert.equal(bidRoom.deadlineAt, clock.now() + 10_000);
   assert.equal(bidRoom.turnCaptainId, second);
@@ -140,18 +159,23 @@ test('resets only for accepted bids, rejects stale turns, and advances with no v
   assert.equal(passed.room.deadlineAt, bidRoom.deadlineAt);
 
   clock.advanceTo(bidRoom.deadlineAt);
-  const { room: awarded } = JSON.parse(await readFile(join(directory, data.roomId + '.json'), 'utf8'));
+  const { room: awarded } = JSON.parse(await readFile(roomFile, 'utf8'));
   assert.equal(awarded.teams[0].balance, 21);
   assert.equal(awarded.currentId, order[1]);
   assert.equal(awarded.turnCaptainId, first);
   assert.equal(awarded.deadlineAt, clock.now() + 10_000);
   assert.deepEqual(awarded.history, [{ playerId: order[0], captainId: first, amount: 4 }]);
+  const afterAward = (await roomRequest()).data.room;
+  assert.deepEqual(afterAward.queue, []);
+  assert.equal(afterAward.upcomingCount, order.length - 2);
 
   clock.advanceTo(awarded.deadlineAt + (order.length - 2) * 10_000);
   const finished = await roomRequest();
   assert.equal(finished.data.room.status, 'complete');
   assert.equal(finished.data.room.deadlineAt, null);
   assert.equal(finished.data.room.turnCaptainId, null);
+  assert.deepEqual(finished.data.room.queue, []);
+  assert.equal(finished.data.room.upcomingCount, 0);
   assert.deepEqual(finished.data.room.history.map(({ playerId: id }) => id), order);
   assert.ok(finished.data.room.history.slice(1).every((entry) => entry.captainId === null && entry.amount === 0));
 });
@@ -285,7 +309,7 @@ test('recovers live deadlines and migrates a legacy lot on startup', async (test
   app = await startServer(directory, createRiotLookup(), clock);
   const restored = JSON.parse(await readFile(roomFile, 'utf8')).room;
   assert.deepEqual(restored.history, [{ playerId: opening.currentId, captainId: opening.turnCaptainId, amount: 8 }]);
-  assert.equal(restored.currentId, opening.queue[0]);
+  assert.equal(restored.currentId, record.room.queue[0]);
   assert.equal(restored.deadlineAt, clock.now() + 10_000);
 });
 

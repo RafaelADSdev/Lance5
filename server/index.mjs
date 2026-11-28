@@ -130,7 +130,7 @@ async function serveSite(req, res, pathname, distDirectory) {
 }
 
 function roomSnapshot(req, res, record, viewer, serverTime) {
-  const etag = `W/"${record.room.id}-${record.revision}-${viewer.role}-${viewer.captainId ?? ''}"`;
+  const etag = `W/"v2-${record.room.id}-${record.revision}-${viewer.role}-${viewer.captainId ?? ''}"`;
   const headers = {
     'Cache-Control': 'private, no-cache',
     ETag: etag,

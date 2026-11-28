@@ -131,7 +131,7 @@ function Invites({ room, invites, onClose }) {
 
 function Rules() {
   return <div className="rules-strip" aria-label="Regras do leilão">
-    <div><Shuffle size={19} /><span><strong>Fila aleatória</strong><small>Sorteada ao iniciar</small></span></div>
+    <div><Shuffle size={19} /><span><strong>Ordem sorteada</strong><small>Um jogador por vez</small></span></div>
     <div><Clock3 size={19} /><span><strong>10 segundos</strong><small>Reinicia a cada lance</small></span></div>
     <div><Coins size={19} /><span><strong>25 moedas</strong><small>Por capitão</small></span></div>
     <div><Users size={19} /><span><strong>5 por time</strong><small>Capitão + 4 jogadores</small></span></div>

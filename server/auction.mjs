@@ -130,7 +130,8 @@ export function getViewer(store, record, authorization, userId) {
 }
 
 export function snapshot(record, viewer, serverTime) {
-  const result = { room: record.room, viewer, revision: record.revision, serverTime };
+  const room = { ...record.room, queue: [], upcomingCount: record.room.queue.length };
+  const result = { room, viewer, revision: record.revision, serverTime };
   if (viewer.role === 'organizer') result.invites = { captains: record.auth.captains };
   return result;
 }

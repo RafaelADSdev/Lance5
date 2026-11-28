@@ -18,7 +18,7 @@ Abra [Resenha Draft](http://127.0.0.1:4173/). Use **Ver demonstração** para te
 
 1. Em **Jogadores**, cadastre o nick, a rota e uma foto. Marque **Fill** se a pessoa puder jogar em outras rotas e indique pelo menos dois capitães.
 2. Em **Convidar**, copie um link individual para cada capitão. Use o link de espectadores para quem vai apenas acompanhar. O navegador que criou a sala guarda o acesso de organizador.
-3. Clique em **Sortear e iniciar**. O leilão revela os jogadores um por vez. Cada capitão recebe 25 moedas e pode arrematar até quatro jogadores. O lance começa em uma moeda, sobe de moeda em moeda ou mais e preserva uma moeda para cada vaga restante.
+3. Clique em **Sortear e iniciar**. A ordem fica oculta e o leilão revela os jogadores um por vez. Cada capitão recebe 25 moedas e pode arrematar até quatro jogadores. O lance começa em uma moeda, sobe de moeda em moeda ou mais e preserva uma moeda para cada vaga restante.
 4. Cada lote começa com **10 segundos**. Os capitães dão lances na ordem da tela, da esquerda para a direita e depois de volta. Cada lance válido reinicia o relógio. **Passar a vez** avança a ordem e mantém o tempo restante. O organizador pode agir pelo capitão da vez.
 5. Quando o relógio zera, o maior lance vence automaticamente. Se ninguém deu lance, o jogador fica sem time e o próximo lote começa. Abra **Times** para ver as escalações.
 

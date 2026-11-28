@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowDownRight, ArrowRight, ChevronLeft, ChevronRight, Clock3, Coins, Crown, Gavel, ListOrdered, Play,
-  Shuffle, SkipForward, Trophy, Users, UserRoundPlus,
+  ArrowDownRight, ArrowRight, ChevronLeft, ChevronRight, Clock3, Coins, Crown, Gavel, Play,
+  SkipForward, Trophy, Users, UserRoundPlus,
 } from 'lucide-react';
 import { Avatar, LaneBadge } from './Roster.jsx';
 import './auction-turns.css';
@@ -24,12 +24,12 @@ function Spotlight({ room, viewer, onAdd, onTeams, onAction, busy }) {
     instruction = 'Há mais jogadores que vagas. Ajuste a lista ou indique mais capitães.';
   } else if (organizer && ready) {
     button = <button className="button primary" disabled={busy} onClick={() => onAction({ type: 'start' })}><Play size={17} /> Sortear e iniciar <ArrowRight size={16} /></button>;
-    instruction = 'A fila será sorteada. O relógio volta a 10 segundos a cada lance.';
+    instruction = 'A ordem dos jogadores será sorteada. O relógio volta a 10 segundos a cada lance.';
   } else if (organizer) {
     button = <button className="button primary" onClick={onAdd}>{room.players.length ? <Users size={17} /> : <UserRoundPlus size={17} />} {room.players.length ? 'Gerenciar jogadores' : 'Cadastrar jogadores'} <ArrowRight size={16} /></button>;
     instruction = 'Cadastre a galera e escolha pelo menos dois capitães para liberar o leilão.';
   } else {
-    instruction = 'O leilão começa assim que o organizador sortear a fila de jogadores.';
+    instruction = 'O leilão começa assim que o organizador fizer o sorteio.';
   }
 
   return (
@@ -122,7 +122,7 @@ function Lot({ room, clockOffset, player, find, viewer, onAction, busy }) {
   const canAct = Boolean(currentTeam && (myTurn || viewer.role === 'organizer') && maximum >= minimum);
   const controlsDisabled = busy || remaining <= 0;
   const lotNumber = room.history.length + 1;
-  const lotTotal = lotNumber + room.queue.length;
+  const lotTotal = lotNumber + room.upcomingCount;
   let statusMessage = 'Aguardando o fim da contagem.';
   if (remaining <= 0) statusMessage = 'Encerrando o lote…';
   else if (captain) statusMessage = 'Vez de ' + captain.nick + '.';
@@ -190,27 +190,6 @@ function Captains({ room, find, onTeams }) {
   );
 }
 
-function Queue({ room, find, onAdd, organizer }) {
-  const setup = room.status === 'setup';
-  const queued = setup ? room.players.filter((player) => !player.captain) : room.queue.map(find).filter(Boolean);
-
-  return (
-    <section className="panel queue" aria-labelledby="queue-heading">
-      <div className="panel-head"><div className="section-name"><div className="section-icon"><ListOrdered size={17} /></div><h2 id="queue-heading">Fila do leilão</h2></div><span className="tally">{queued.length} {queued.length === 1 ? 'jogador' : 'jogadores'}</span></div>
-      {queued.length ? (
-        <>
-          {setup && <div className="queue-info"><Shuffle size={15} /> A ordem será sorteada ao iniciar.</div>}
-          <ol className="queue-list">
-            {queued.map((player, index) => <li key={player.id}><span className="position">{setup ? '·' : String(room.history.length + index + 2).padStart(2, '0')}</span><Avatar player={player} /><strong>{player.nick}</strong><LaneBadge lane={player.lane} fill={player.fill} /></li>)}
-          </ol>
-        </>
-      ) : (
-        <div className="queue-empty"><div className="empty-icon"><Shuffle size={24} strokeWidth={1.55} /></div><div><strong>{setup ? 'A fila ainda está vazia' : 'Nenhum jogador aguardando'}</strong><p>{setup ? 'Os jogadores cadastrados entram no sorteio da fila.' : 'A fila do leilão chegou ao fim.'}</p></div>{setup && organizer && room.players.length > 0 && <button type="button" className="button secondary" onClick={onAdd}>Ver jogadores <ArrowRight size={15} /></button>}</div>
-      )}
-    </section>
-  );
-}
-
 function Results({ room, find }) {
   return (
     <section className="panel results" aria-labelledby="history-heading">
@@ -231,12 +210,9 @@ export function Auction({ room, clockOffset = 0, viewer, onAdd, onTeams, onActio
 
   return (
     <div className="arena">
-      <div className="arena-main">
-        {room.status === 'live' && current ?
-          <Lot key={current.id} room={room} clockOffset={clockOffset} player={current} find={find} viewer={viewer} onAction={onAction} busy={busy} /> :
-          <Spotlight room={room} viewer={viewer} onAdd={onAdd} onTeams={onTeams} onAction={onAction} busy={busy} />}
-        <Queue room={room} find={find} onAdd={onAdd} organizer={viewer.role === 'organizer'} />
-      </div>
+      {room.status === 'live' && current ?
+        <Lot key={current.id} room={room} clockOffset={clockOffset} player={current} find={find} viewer={viewer} onAction={onAction} busy={busy} /> :
+        <Spotlight room={room} viewer={viewer} onAdd={onAdd} onTeams={onTeams} onAction={onAction} busy={busy} />}
       <aside className="arena-side" aria-label="Capitães e arremates">
         <Captains room={room} find={find} onTeams={onTeams} />
         <Results room={room} find={find} />
