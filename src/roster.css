@@ -264,6 +264,11 @@
 
 .roster-empty p { margin: 0; color: var(--roster-muted); font-size: 0.875rem; }
 
+.roster-teams-section { display: grid; gap: 14px; }
+.roster-teams__toolbar p { margin: 3px 0 0; color: var(--roster-muted); font-size: .75rem; }
+.roster-teams__toolbar .roster-button { flex: none; }
+.roster-teams__toolbar .roster-button:disabled { cursor: not-allowed; }
+
 .roster-teams {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
@@ -280,6 +285,10 @@
   border-bottom: 1px solid var(--roster-line);
 }
 
+.roster-team__identity, .roster-team__meta { display: flex; align-items: center; gap: 9px; }
+.roster-team__identity { min-width: 0; }
+.roster-team__identity > .roster-avatar { width: 40px; height: 40px; }
+.roster-team__meta { flex: none; }
 .roster-team__name { min-width: 0; }
 .roster-team__name h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .roster-team__name > span { display: block; margin-top: 4px; color: var(--roster-muted); font-size: 0.8rem; }

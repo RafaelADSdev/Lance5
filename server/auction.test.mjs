@@ -76,6 +76,90 @@ function turnAction(room, type, extra = {}) {
   };
 }
 
+test('organizers can create teams and preserve their names and logos into the draft', async (testContext) => {
+  const directory = await mkdtemp(join(tmpdir(), 'resenha-team-'));
+  const clock = fakeClock();
+  let app = await startServer(directory, createRiotLookup(), clock);
+  testContext.after(async () => {
+    await app.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const { data: setup } = await request(app.baseUrl, '/api/password-rooms', {
+    body: { name: 'Times', password: 'senha-z9', player: { nick: 'Dono', riotId: 'Dono#BR1', lane: 'top' } },
+  });
+  const roomPath = `/api/rooms/${setup.roomId}`;
+  const roomRequest = (token = setup.token) => request(app.baseUrl, roomPath, { token });
+  const action = (body, token = setup.token) => request(app.baseUrl, `${roomPath}/actions`, { token, body });
+  const joinRoom = (nick) => request(app.baseUrl, `${roomPath}/join`, {
+    body: { password: 'senha-z9', player: { nick, lane: 'mid' } },
+  });
+  const { data: member } = await joinRoom('Jogador');
+  const { data: first } = await roomRequest();
+  const [founder, captain] = first.room.players;
+  const team = { captainId: captain.id, name: '  Time azul  ' };
+  const catalog = JSON.parse(await readFile(new URL('./team-logos.json', import.meta.url), 'utf8'));
+  const officialLogo = Object.values(catalog).flatMap(({ teams }) => teams)[0].id;
+
+  assert.equal((await action({ type: 'upsertTeam', team }, member.token)).status, 403);
+  assert.equal((await action({ type: 'upsertTeam', team: { ...team, captainId: 'inexistente' } })).status, 404);
+  for (const invalid of [
+    { name: '   ' },
+    { name: 'x'.repeat(49) },
+    { logoId: 'escudo-inexistente' },
+    { logoId: officialLogo, logo: `data:image/png;base64,${PIXEL}` },
+    { logo: 'https://example.invalid/logo.png' },
+    { logo: `/api/rooms/${setup.roomId}-foreign/photos/logo.png` },
+    { logo: 'data:image/svg+xml;base64,PHN2Zz4=' },
+  ]) {
+    assert.equal((await action({ type: 'upsertTeam', team: { ...team, ...invalid } })).status, 400);
+  }
+  assert.deepEqual((await roomRequest()).data.room.teams, []);
+
+  const official = await action({ type: 'upsertTeam', team: { ...team, logoId: officialLogo } });
+  assert.equal(official.status, 200);
+  assert.deepEqual(official.data.room.teams[0], {
+    captainId: captain.id, balance: 25, players: [], name: 'Time azul', logoId: officialLogo,
+  });
+  assert.deepEqual((await roomRequest(member.token)).data.viewer, {
+    role: 'captain', captainId: captain.id, playerId: captain.id,
+  });
+  assert.equal((await action({ type: 'upsertTeam', team }, member.token)).status, 403);
+  assert.equal((await joinRoom('Terceiro')).status, 201);
+  const implied = await action({ type: 'upsertPlayer', player: { ...founder, captain: true } });
+  assert.deepEqual(implied.data.room.teams[0], { captainId: founder.id, balance: 25, players: [] });
+  assert.deepEqual(implied.data.room.teams[1], official.data.room.teams[0]);
+
+  const renamed = await action({ type: 'upsertTeam', team: { ...team, name: 'Time renomeado' } });
+  assert.equal(renamed.data.room.teams[1].logoId, officialLogo);
+  const roomFile = join(directory, setup.roomId + '.json');
+  const previous = JSON.parse(await readFile(roomFile, 'utf8'));
+  previous.room.teams[1].logoId = 'qa-outdated-logo';
+  await writeFile(roomFile, JSON.stringify(previous));
+  const oldLogo = await action({ type: 'upsertTeam', team: { ...team, name: 'Time de escudo antigo' } });
+  assert.equal(oldLogo.status, 200);
+  assert.equal(oldLogo.data.room.teams[1].logoId, 'qa-outdated-logo');
+  const cleared = await action({ type: 'upsertTeam', team: { ...team, logo: '', logoId: '' } });
+  assert.equal(cleared.data.room.teams[1].logoId, undefined);
+  const uploaded = await action({ type: 'upsertTeam', team: { ...team, logo: `data:image/png;base64,${PIXEL}` } });
+  const logo = uploaded.data.room.teams[1].logo;
+  assert.match(logo, new RegExp(`^${roomPath}/photos/[a-f0-9]{64}\\.png$`));
+  assert.equal(uploaded.data.room.teams[1].logoId, undefined);
+  const savedFromPath = await action({ type: 'upsertTeam', team: { ...team, name: 'Time final', logo } });
+  assert.equal(savedFromPath.status, 200);
+  const media = await fetch(app.baseUrl + logo);
+  assert.equal(media.headers.get('content-type'), 'image/png');
+  assert.deepEqual(Buffer.from(await media.arrayBuffer()), Buffer.from(PIXEL, 'base64'));
+
+  await app.close();
+  app = await startServer(directory, createRiotLookup(), clock);
+  const persisted = (await roomRequest()).data.room.teams[1];
+  assert.deepEqual(persisted, { captainId: captain.id, balance: 25, players: [], name: 'Time final', logo });
+  const started = await action({ type: 'start' });
+  assert.equal(started.status, 200);
+  assert.deepEqual(started.data.room.teams[1], persisted);
+  assert.equal((await action({ type: 'upsertTeam', team })).status, 409);
+});
+
 test('resets only for accepted bids, rejects stale turns, and advances with no viewers', async (testContext) => {
   const directory = await mkdtemp(join(tmpdir(), 'resenha-draft-'));
   const clock = fakeClock();

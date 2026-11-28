@@ -4,6 +4,7 @@ import {
   Link2, Play, Radio, SkipForward, Trophy, Users, UserRoundPlus,
 } from 'lucide-react';
 import { Avatar, LaneBadge, ProfileDialog } from './Roster.jsx';
+import { TeamLogo, teamName } from './TeamIdentity.jsx';
 import './auction-turns.css';
 
 const teamSize = 5;
@@ -111,12 +112,13 @@ function TurnBoard({ room, find }) {
       <ol className="turn-order" ref={order} aria-labelledby="turn-order-heading" tabIndex={0}>
         {room.teams.map((team) => {
           const captain = find(team.captainId);
+          const name = team.name || captain?.nick;
           const theirTurn = team.captainId === room.turnCaptainId;
           const isLeading = team.captainId === room.bid?.captainId;
           return (
             <li key={team.captainId} ref={theirTurn ? active : undefined} className={'turn-slot' + (theirTurn ? ' is-current' : '')} aria-current={theirTurn ? 'step' : undefined}>
-              <Avatar player={captain} className="turn-avatar" />
-              <div className="turn-slot-copy"><strong className="turn-slot-name" title={captain?.nick}>{captain?.nick}</strong>
+              <TeamLogo team={team} className="turn-avatar" fallback={<Avatar player={captain} className="turn-avatar" />} />
+              <div className="turn-slot-copy"><strong className="turn-slot-name" title={name}>{name}</strong>
                 <span className="turn-slot-state">{theirTurn ? 'Na vez' : isLeading ? 'Maior lance' : team.balance + ' moedas'}</span>
               </div>
             </li>
@@ -179,7 +181,7 @@ function Lot({ room, clockOffset, player, find, viewer, onAction, onProfile, bus
   const currentTeam = room.teams.find((team) => team.captainId === room.turnCaptainId);
   const captain = find(room.turnCaptainId);
   const maximum = bidCeiling(currentTeam);
-  const leader = room.bid && find(room.bid.captainId);
+  const leadingTeam = room.bid && room.teams.find((team) => team.captainId === room.bid.captainId);
   const ownCaptainId = viewer.role === 'organizer' ? viewer.playerId : viewer.captainId;
   const myTurn = Boolean(ownCaptainId && ownCaptainId === room.turnCaptainId);
   const canAct = Boolean(currentTeam && (myTurn || viewer.role === 'organizer') && maximum >= minimum);
@@ -218,7 +220,7 @@ function Lot({ room, clockOffset, player, find, viewer, onAction, onProfile, bus
           <div className="draft-stage__price" aria-live="polite" aria-atomic="true">
             <span>Maior lance</span>
             <strong>{room.bid?.amount ?? 0}<Coins size={26} aria-hidden="true" /></strong>
-            <small>{leader ? 'Time de ' + leader.nick : 'Aguardando lances'}</small>
+            <small>{leadingTeam ? teamName(leadingTeam, find(leadingTeam.captainId)) : 'Aguardando lances'}</small>
           </div>
           <LotClock remaining={remaining} />
         </div>
@@ -244,17 +246,18 @@ function LiveTeams({ room, find, onTeams }) {
       <div className="draft-teams__list">
         {room.teams.map((team) => {
           const captain = find(team.captainId);
+          const name = team.name || captain?.nick;
           const theirTurn = team.captainId === room.turnCaptainId;
           const selected = team.players.length + 1;
           return (
             <details key={team.captainId} className={theirTurn ? 'is-current' : undefined} open={theirTurn || undefined}>
               <summary>
-                <Avatar player={captain} />
-                <span className="draft-teams__captain"><strong>{captain?.nick}</strong><small>{selected} / {teamSize} no time</small></span>
+                <TeamLogo team={team} fallback={<Avatar player={captain} />} />
+                <span className="draft-teams__captain"><strong>{name}</strong><small>{selected} / {teamSize} no time</small></span>
                 <span className="draft-teams__balance"><Coins size={15} aria-hidden="true" /> {coins(team.balance)}</span>
                 <ChevronDown className="draft-teams__chevron" size={16} aria-hidden="true" />
               </summary>
-              <ul className="draft-teams__slots" aria-label={'Escalação do time de ' + captain?.nick}>
+              <ul className="draft-teams__slots" aria-label={'Escalação · ' + teamName(team, captain)}>
                 <li>
                   <div className="draft-teams__member"><Crown size={15} aria-hidden="true" /><strong>{captain?.nick}</strong></div>
                   <LaneBadge lane={captain?.lane} fill={captain?.fill} />
@@ -290,8 +293,8 @@ function Captains({ room, find, onTeams }) {
           {room.teams.map((team) => {
             const player = find(team.captainId);
             return <li key={team.captainId}>
-              <Avatar player={player} />
-              <div className="captain-identity"><strong>{player?.nick}</strong><span>{team.players.length + 1} / 5 no time</span></div>
+              <TeamLogo team={team} fallback={<Avatar player={player} />} />
+              <div className="captain-identity"><strong>{team.name || player?.nick}</strong><span>{team.players.length + 1} / 5 no time</span></div>
               <span className="captain-balance" aria-label={team.balance + ' moedas'}><Coins size={16} /> {team.balance}</span>
             </li>;
           })}
@@ -305,12 +308,22 @@ function Captains({ room, find, onTeams }) {
 }
 
 function Results({ room, find }) {
+  const teams = new Map(room.teams.map((team) => [team.captainId, team]));
   return (
     <section className="panel results" aria-labelledby="history-heading">
       <div className="panel-head"><div className="section-name"><div className="section-icon"><Gavel size={17} /></div><h2 id="history-heading">Arremates</h2></div><span className="tally">{room.history.filter((entry) => entry.captainId).length}</span></div>
       {room.history.length ? (
         <ul className="results-list">
-          {[...room.history].reverse().map((entry) => <li key={entry.playerId}><Avatar player={find(entry.playerId)} /><div><strong>{find(entry.playerId)?.nick}</strong><span>{entry.captainId ? 'Time de ' + find(entry.captainId)?.nick : 'Sem lance'}</span></div>{entry.captainId && <span className="captain-balance"><Coins size={14} /> {entry.amount}</span>}</li>)}
+          {[...room.history].reverse().map((entry) => (
+            <li key={entry.playerId}>
+              <Avatar player={find(entry.playerId)} />
+              <div>
+                <strong>{find(entry.playerId)?.nick}</strong>
+                <span>{entry.captainId ? teamName(teams.get(entry.captainId), find(entry.captainId)) : 'Sem lance'}</span>
+              </div>
+              {entry.captainId && <span className="captain-balance"><Coins size={14} /> {entry.amount}</span>}
+            </li>
+          ))}
         </ul>
       ) : <div className="results-empty">Quem for arrematado aparece aqui.</div>}
     </section>

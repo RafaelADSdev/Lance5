@@ -1,11 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Activity, Check, Coins, Crown, ExternalLink,
-  ImagePlus, LoaderCircle, Pencil, Search, Swords,
+  ImagePlus, LoaderCircle, Pencil, Plus, Search, Swords,
   Trash2, UserPlus, Users, X,
 } from 'lucide-react';
 import { LaneIcon, LaneSelect, lanes } from './lanes.jsx';
 import { OpggProfile } from './OpggProfile.jsx';
+import { TeamDialog } from './TeamDialog.jsx';
+import { TeamLogo, teamName } from './TeamIdentity.jsx';
 import { roomHeaders } from './room.js';
 import './roster.css';
 
@@ -221,7 +223,7 @@ export function PlayersView({ room, viewer, token, sessionToken, busy, onEdit, o
   );
 }
 
-function TeamCard({ team, playerById }) {
+function TeamCard({ team, playerById, onEdit }) {
   const captain = playerById.get(team.captainId);
   if (!captain) return null;
 
@@ -229,16 +231,23 @@ function TeamCard({ team, playerById }) {
     .filter((pick) => pick.player && pick.player.id !== captain.id);
   const members = [{ player: captain }, ...picks];
   const vacancies = Math.max(0, teamSize - members.length);
+  const name = teamName(team, captain);
 
   return (
     <article className="roster-panel roster-team">
       <header className="roster-team__heading">
-        <div className="roster-team__name">
-          <h2>Time {captain.nick}</h2>
-          <span>{members.length} de {teamSize} jogadores</span>
+        <div className="roster-team__identity">
+          <TeamLogo team={team} className="roster-team__logo" fallback={<Avatar player={captain} />} />
+          <div className="roster-team__name">
+            <h2 title={name}>{name}</h2>
+            <span>{members.length} de {teamSize} jogadores</span>
+          </div>
         </div>
-        <div className="roster-team__balance" aria-label={`${team.balance} moedas disponíveis`}>
-          <Coins size={18} aria-hidden="true" /> <strong>{team.balance}</strong>
+        <div className="roster-team__meta">
+          <div className="roster-team__balance" aria-label={`${team.balance} moedas disponíveis`}>
+            <Coins size={18} aria-hidden="true" /> <strong>{team.balance}</strong>
+          </div>
+          {onEdit && <button className="roster-icon-button" type="button" title="Editar time" aria-label={`Editar ${name}`} onClick={() => onEdit(team)}><Pencil size={15} aria-hidden="true" /></button>}
         </div>
       </header>
       <ul className="roster-team__members">
@@ -265,39 +274,78 @@ function TeamCard({ team, playerById }) {
   );
 }
 
-export function TeamsView({ room }) {
-  if (room.teams.length === 0) {
-    return (
-      <section className="roster-panel" aria-label="Times">
-        <RosterEmpty icon={Swords} title="Nenhum time formado" description="Os times aparecem assim que os capitães forem definidos." />
-      </section>
-    );
+export function TeamsView({ room, viewer, onSave }) {
+  const [editor, setEditor] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const playerById = new Map(room.players.map((player) => [player.id, player]));
+  const captains = new Set(room.teams.map((team) => team.captainId));
+  const eligible = room.players.filter((player) => !player.captain && !captains.has(player.id));
+  const canEdit = viewer?.role === 'organizer' && room.status === 'setup' && Boolean(onSave);
+
+  async function save(team) {
+    setSaving(true);
+    try {
+      await onSave(team);
+      setEditor(null);
+    } finally {
+      setSaving(false);
+    }
   }
 
-  const playerById = new Map(room.players.map((player) => [player.id, player]));
   return (
-    <section className="roster-teams" aria-label="Composição dos times">
-      {room.teams.map((team) => <TeamCard key={team.captainId} team={team} playerById={playerById} />)}
+    <section className="roster-teams-section" aria-label="Times">
+      {canEdit && (
+        <div className="roster-panel roster-panel__toolbar roster-teams__toolbar">
+          <div>
+            <span className="roster-panel__count"><Swords size={17} aria-hidden="true" /> {room.teams.length} {room.teams.length === 1 ? 'time' : 'times'}</span>
+            {!eligible.length && !!room.teams.length && <p>Cadastre um jogador sem time para criar outro.</p>}
+          </div>
+          <button className="roster-button roster-button--primary" type="button" disabled={!eligible.length} onClick={() => setEditor({ team: null })}>
+            <Plus size={17} aria-hidden="true" /> Criar time
+          </button>
+        </div>
+      )}
+      {room.teams.length ? (
+        <section className="roster-teams" aria-label="Composição dos times">
+          {room.teams.map((team) => <TeamCard key={team.captainId} team={team} playerById={playerById} onEdit={canEdit ? (current) => setEditor({ team: current }) : undefined} />)}
+        </section>
+      ) : (
+        <div className="roster-panel"><RosterEmpty icon={Swords} title="Nenhum time formado" description={canEdit && !eligible.length ? 'Cadastre um jogador para criar o primeiro time.' : 'Os times aparecem assim que os capitães forem definidos.'} /></div>
+      )}
+      {canEdit && editor && (
+        <DialogFrame title={editor.team ? 'Editar time' : 'Criar time'} className="roster-dialog--team" onClose={() => setEditor(null)} locked={saving}>
+          <TeamDialog existing={editor.team} captain={playerById.get(editor.team?.captainId)} captains={eligible} saving={saving}
+            onUpload={(file) => resizePhoto(file, { logo: true })} onSave={save} onClose={() => setEditor(null)} />
+        </DialogFrame>
+      )}
     </section>
   );
 }
 
-async function resizePhoto(file) {
+async function resizePhoto(file, { logo = false } = {}) {
   const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
-  if (!validTypes.includes(file.type)) throw new Error('Selecione uma foto em PNG, JPG ou WebP.');
-  if (file.size > 10 * 1024 * 1024) throw new Error('Selecione uma foto de até 10 MB.');
+  const description = logo ? 'um logo' : 'uma foto';
+  if (!validTypes.includes(file.type)) throw new Error(`Selecione ${description} em PNG, JPG ou WebP.`);
+  if (file.size > 10 * 1024 * 1024) throw new Error(`Selecione ${description} de até 10 MB.`);
 
-  const image = await createImageBitmap(file).catch(() => { throw new Error('Não foi possível abrir essa foto.'); });
+  const image = await createImageBitmap(file).catch(() => { throw new Error(logo ? 'Não foi possível abrir esse logo.' : 'Não foi possível abrir essa foto.'); });
   try {
-    const crop = Math.min(image.width, image.height);
-    const size = Math.min(crop, 240);
+    const sourceSize = logo ? Math.max(image.width, image.height) : Math.min(image.width, image.height);
+    const size = Math.min(sourceSize, 240);
     const canvas = document.createElement('canvas');
     canvas.width = size;
     canvas.height = size;
     const context = canvas.getContext('2d');
+    if (logo) {
+      const scale = size / sourceSize;
+      const width = image.width * scale;
+      const height = image.height * scale;
+      context.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
+      return canvas.toDataURL('image/webp', 0.9);
+    }
     context.fillStyle = '#242731';
     context.fillRect(0, 0, size, size);
-    context.drawImage(image, (image.width - crop) / 2, (image.height - crop) / 2, crop, crop, 0, 0, size, size);
+    context.drawImage(image, (image.width - sourceSize) / 2, (image.height - sourceSize) / 2, sourceSize, sourceSize, 0, 0, size, size);
     return canvas.toDataURL('image/jpeg', 0.86);
   } finally {
     image.close();

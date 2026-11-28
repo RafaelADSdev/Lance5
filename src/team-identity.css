@@ -1,0 +1,14 @@
+.roster-avatar.team-logo {
+  background: #182438;
+  border-color: #435470;
+}
+
+.roster-avatar.team-logo--custom {
+  background: #e5ebf3;
+  border-color: #9aaac0;
+}
+
+.roster-avatar.team-logo img {
+  padding: 3px;
+  object-fit: contain;
+}

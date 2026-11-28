@@ -1,6 +1,7 @@
 import { createHmac, randomInt, randomUUID } from 'node:crypto';
 import { HttpError } from './errors.mjs';
 import { hash, token } from './store.mjs';
+import logoCatalog from './team-logos.json' with { type: 'json' };
 
 const STARTING_BALANCE = 25;
 const TEAM_SIZE = 5;
@@ -8,6 +9,7 @@ const MAX_PLAYERS = 60;
 const MAX_SPECTATOR_SESSIONS = 140;
 const LOT_MS = 10_000;
 const LANES = new Set(['top', 'jungle', 'mid', 'adc', 'support', 'fill']);
+const TEAM_LOGO_IDS = new Set(Object.values(logoCatalog).flatMap(({ teams }) => teams.map(({ id }) => id)));
 const DEMO_PLAYERS = [
   ['Vex do Barão', 'mid', 'Vex', true, false],
   ['Maré de Noxus', 'support', 'Nami', true, true],
@@ -39,11 +41,12 @@ function playerNick(value) {
 
 function prepareTeams(record) {
   const captains = record.room.players.filter((player) => player.captain);
-  record.room.teams = captains.map((player) => ({
+  const existing = new Map(record.room.teams.map((team) => [team.captainId, team]));
+  record.room.teams = captains.map((player) => existing.get(player.id) ?? {
     captainId: player.id,
     balance: STARTING_BALANCE,
     players: [],
-  }));
+  });
   if (record.room.access === 'password') return;
   record.auth.captains = Object.fromEntries(captains.map(({ id }) => [
     id, record.auth.captains[id] ?? token(),
@@ -204,6 +207,46 @@ function requireSetup(room) {
   if (room.status !== 'setup') {
     throw new HttpError(409, 'O cadastro fica fechado depois que o leilão começa.');
   }
+}
+
+function upsertTeam(store, record, input) {
+  const { room } = record;
+  requireSetup(room);
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new HttpError(400, 'Informe os dados do time.');
+  }
+
+  const player = room.players.find(({ id }) => id === input.captainId);
+  if (!player) throw new HttpError(404, 'Escolha um capitão cadastrado nesta sala.');
+  const name = typeof input.name === 'string' ? input.name.trim() : '';
+  if (!name || name.length > 48) {
+    throw new HttpError(400, 'Informe um nome de time com até 48 caracteres.');
+  }
+
+  const teamIndex = room.teams.findIndex(({ captainId }) => captainId === player.id);
+  const existing = room.teams[teamIndex];
+  const replacesLogo = Object.hasOwn(input, 'logoId') || Object.hasOwn(input, 'logo');
+  const { logoId = '', logo = '' } = replacesLogo ? input : (existing ?? {});
+  if (replacesLogo) {
+    if (typeof logoId !== 'string' || typeof logo !== 'string' || (logoId && logo)) {
+      throw new HttpError(400, 'Escolha um escudo do catálogo ou envie uma imagem.');
+    }
+    if (logoId && !TEAM_LOGO_IDS.has(logoId)) {
+      throw new HttpError(400, 'Este escudo não está disponível no catálogo.');
+    }
+    if (logo && !logo.startsWith('data:image/') && !logo.startsWith(`/api/rooms/${room.id}/photos/`)) {
+      throw new HttpError(400, 'Envie um arquivo de imagem para usar como escudo.');
+    }
+  }
+  const storedLogo = replacesLogo && logo ? store.savePhoto(logo, room.id) : logo;
+  const team = { captainId: player.id, balance: existing?.balance ?? STARTING_BALANCE, players: existing?.players ?? [], name };
+  if (logoId) team.logoId = logoId;
+  if (storedLogo) team.logo = storedLogo;
+
+  player.captain = true;
+  if (teamIndex === -1) room.teams.push(team);
+  else room.teams[teamIndex] = team;
+  prepareTeams(record);
 }
 
 function upsertPlayer(store, record, player, { requireRiotId = false } = {}) {
@@ -440,6 +483,9 @@ export function applyAction(store, record, viewer, action, now) {
   switch (action.type) {
     case 'upsertPlayer':
       upsertPlayer(store, record, action.player);
+      break;
+    case 'upsertTeam':
+      upsertTeam(store, record, action.team);
       break;
     case 'removePlayer':
       removePlayer(record, action.id);

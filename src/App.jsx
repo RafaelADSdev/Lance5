@@ -302,7 +302,7 @@ function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot
           {tab === 'players' && <PlayersView room={room} viewer={viewer} token={token} sessionToken={sessionToken} busy={busy} onEdit={edit}
             onSetCaptain={(person) => action({ type: 'upsertPlayer', player: { ...person, captain: !person.captain } })}
             onRemove={(id) => act({ type: 'removePlayer', id })} />}
-          {tab === 'teams' && <TeamsView room={room} />}
+          {tab === 'teams' && <TeamsView room={room} viewer={viewer} onSave={(team) => act({ type: 'upsertTeam', team })} />}
         </> : user && !inRoom ? (
           <RoomLobby sessionToken={sessionToken} switching={switching} onCreate={() => onPortal('create')} onEnter={joinRoom} />
         ) : (

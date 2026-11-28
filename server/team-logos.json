@@ -1,0 +1,398 @@
+{
+  "LPL": {
+    "season": "2026",
+    "source": "https://lolesports.com/pt-BR/gpr/2026/current",
+    "teams": [
+      {
+        "id": "lpl-al",
+        "name": "Anyone's Legend",
+        "code": "AL",
+        "image": "https://static.lolesports.com/teams/1641199582689_.png"
+      },
+      {
+        "id": "lpl-jdg",
+        "name": "Beijing JDG Esports",
+        "code": "JDG",
+        "image": "https://static.lolesports.com/teams/1627457924722_29.png"
+      },
+      {
+        "id": "lpl-blg",
+        "name": "BILIBILI GAMING",
+        "code": "BLG",
+        "image": "https://static.lolesports.com/teams/1682322954525_Bilibili_Gaming_logo_20211.png"
+      },
+      {
+        "id": "lpl-edg",
+        "name": "EDWARD GAMING",
+        "code": "EDG",
+        "image": "https://static.lolesports.com/teams/1631819297476_edg-2021-worlds.png"
+      },
+      {
+        "id": "lpl-ig",
+        "name": "Invictus Gaming",
+        "code": "IG",
+        "image": "https://static.lolesports.com/teams/1634762917340_300px-Invictus_Gaming_logo.png"
+      },
+      {
+        "id": "lpl-lgd",
+        "name": "LGD GAMING",
+        "code": "LGD",
+        "image": "https://static.lolesports.com/teams/LGD-FullonDark-1.png"
+      },
+      {
+        "id": "lpl-omg",
+        "name": "Oh My God",
+        "code": "OMG",
+        "image": "https://static.lolesports.com/teams/1686821355861_OMG_2023_logo-01.png"
+      },
+      {
+        "id": "lpl-nip",
+        "name": "Shenzhen NINJAS IN PYJAMAS",
+        "code": "NIP",
+        "image": "https://static.lolesports.com/teams/1673425724696_NIP-Symbol-RGB-NeonYellow1.png"
+      },
+      {
+        "id": "lpl-lng",
+        "name": "Suzhou LNG Esports",
+        "code": "LNG",
+        "image": "https://static.lolesports.com/teams/1717487697003_LNGlogo.png"
+      },
+      {
+        "id": "lpl-tt",
+        "name": "THUNDER TALK GAMING",
+        "code": "TT",
+        "image": "https://static.lolesports.com/teams/TT-FullonDark.png"
+      },
+      {
+        "id": "lpl-tes",
+        "name": "TOP ESPORTS",
+        "code": "TES",
+        "image": "https://static.lolesports.com/teams/1592592064571_TopEsportsTES-01-FullonDark.png"
+      },
+      {
+        "id": "lpl-up",
+        "name": "Ultra Prime",
+        "code": "UP",
+        "image": "https://static.lolesports.com/teams/ultraprime.png"
+      },
+      {
+        "id": "lpl-wbg",
+        "name": "WeiboGaming",
+        "code": "WBG",
+        "image": "https://static.lolesports.com/teams/1641202879910_3.png"
+      },
+      {
+        "id": "lpl-we",
+        "name": "Xi'an Team WE",
+        "code": "WE",
+        "image": "https://static.lolesports.com/teams/1634763008788_220px-Team_WE_logo.png"
+      }
+    ]
+  },
+  "LCK": {
+    "season": "2026",
+    "source": "https://lolesports.com/pt-BR/gpr/2026/current",
+    "teams": [
+      {
+        "id": "lck-bfx",
+        "name": "BNK FEARX",
+        "code": "BFX",
+        "image": "https://static.lolesports.com/teams/1734691810721_BFXfullcolorfordarkbg.png"
+      },
+      {
+        "id": "lck-dns",
+        "name": "DN SOOPers",
+        "code": "DNS",
+        "image": "https://static.lolesports.com/teams/1767340467921_DN_SOOPerslogo_profile.webp"
+      },
+      {
+        "id": "lck-dk",
+        "name": "Dplus KIA",
+        "code": "DK",
+        "image": "https://static.lolesports.com/teams/1673260049703_DPlusKIALOGO11.png"
+      },
+      {
+        "id": "lck-gen",
+        "name": "Gen.G Esports",
+        "code": "GEN",
+        "image": "https://static.lolesports.com/teams/1773829250929_GENGLOGO_GOLD.png"
+      },
+      {
+        "id": "lck-bro",
+        "name": "HANJIN BRION",
+        "code": "BRO",
+        "image": "https://static.lolesports.com/teams/1716454325887_Nowyprojekt.png"
+      },
+      {
+        "id": "lck-hle",
+        "name": "Hanwha Life Esports",
+        "code": "HLE",
+        "image": "https://static.lolesports.com/teams/1631819564399_hle-2021-worlds.png"
+      },
+      {
+        "id": "lck-krx",
+        "name": "KIWOOM DRX",
+        "code": "KRX",
+        "image": "https://static.lolesports.com/teams/1774247803537_horizontal_EN_Wh.png"
+      },
+      {
+        "id": "lck-kt",
+        "name": "kt Rolster",
+        "code": "KT",
+        "image": "https://static.lolesports.com/teams/kt_darkbackground.png"
+      },
+      {
+        "id": "lck-ns",
+        "name": "NONGSHIM RED FORCE",
+        "code": "NS",
+        "image": "https://static.lolesports.com/teams/NSFullonDark.png"
+      },
+      {
+        "id": "lck-t1",
+        "name": "T1",
+        "code": "T1",
+        "image": "https://static.lolesports.com/teams/1726801573959_539px-T1_2019_full_allmode.png"
+      }
+    ]
+  },
+  "LEC": {
+    "season": "2026",
+    "source": "https://lolesports.com/pt-BR/season/115547545029543948/handbook",
+    "teams": [
+      {
+        "id": "lec-fnc",
+        "name": "Fnatic",
+        "code": "FNC",
+        "image": "https://static.lolesports.com/teams/1631819669150_fnc-2021-worlds.png"
+      },
+      {
+        "id": "lec-g2",
+        "name": "G2 Esports",
+        "code": "G2",
+        "image": "https://static.lolesports.com/teams/G2-FullonDark.png"
+      },
+      {
+        "id": "lec-gx",
+        "name": "GIANTX",
+        "code": "GX",
+        "image": "https://static.lolesports.com/teams/1765897105091_GIANTX-logotype-white.png"
+      },
+      {
+        "id": "lec-kc",
+        "name": "Karmine Corp",
+        "code": "KC",
+        "image": "https://static.lolesports.com/teams/1704714951336_KC.png"
+      },
+      {
+        "id": "lec-kcb",
+        "name": "Karmine Corp Blue",
+        "code": "KCB",
+        "image": "https://static.lolesports.com/teams/1765897112519_WHITE.png"
+      },
+      {
+        "id": "lec-lr",
+        "name": "Los Ratones",
+        "code": "LR",
+        "image": "https://static.lolesports.com/teams/1736206905390_LR1.png"
+      },
+      {
+        "id": "lec-mkoi",
+        "name": "Movistar KOI",
+        "code": "MKOI",
+        "image": "https://static.lolesports.com/teams/1734012609283_MKOI_FullColor_Blue.png"
+      },
+      {
+        "id": "lec-navi",
+        "name": "Natus Vincere",
+        "code": "NAVI",
+        "image": "https://static.lolesports.com/teams/1752746833620_NAVI_FullColor.png"
+      },
+      {
+        "id": "lec-shft",
+        "name": "Shifters",
+        "code": "SHFT",
+        "image": "https://static.lolesports.com/teams/1765897071435_600px-Shifters_allmode.png"
+      },
+      {
+        "id": "lec-sk",
+        "name": "SK Gaming",
+        "code": "SK",
+        "image": "https://static.lolesports.com/teams/1643979272144_SK_Monochrome.png"
+      },
+      {
+        "id": "lec-th",
+        "name": "Team Heretics",
+        "code": "TH",
+        "image": "https://static.lolesports.com/teams/1672933861879_Heretics-Full-Color.png"
+      },
+      {
+        "id": "lec-vit",
+        "name": "Team Vitality",
+        "code": "VIT",
+        "image": "https://static.lolesports.com/teams/1675865863968_Vitality_FullColor.png"
+      }
+    ]
+  },
+  "CBLOL": {
+    "season": "2026",
+    "source": "https://lolesports.com/pt-BR/gpr/2026/current",
+    "teams": [
+      {
+        "id": "cblol-fx",
+        "name": "Fluxo W7M",
+        "code": "FX",
+        "image": "https://static.lolesports.com/teams/1766161431111_LogoColorida.png"
+      },
+      {
+        "id": "cblol-fur",
+        "name": "FURIA",
+        "code": "FUR",
+        "image": "https://static.lolesports.com/teams/FURIA---black.png"
+      },
+      {
+        "id": "cblol-lev",
+        "name": "LEVIATÁN",
+        "code": "LEV",
+        "image": "https://static.lolesports.com/teams/1643795049372_LEV-CLAROWhite.png"
+      },
+      {
+        "id": "cblol-los",
+        "name": "LOS",
+        "code": "LOS",
+        "image": "https://static.lolesports.com/teams/1784013312149_LOS-OLaranja.png"
+      },
+      {
+        "id": "cblol-loud",
+        "name": "LOUD",
+        "code": "LOUD",
+        "image": "https://static.lolesports.com/teams/Logo-LOUD-Esports_Original.png"
+      },
+      {
+        "id": "cblol-pain",
+        "name": "paiN Gaming",
+        "code": "PAIN",
+        "image": "https://static.lolesports.com/teams/1674657011011_pain_logo_white.png"
+      },
+      {
+        "id": "cblol-red",
+        "name": "RED Kalunga",
+        "code": "RED",
+        "image": "https://static.lolesports.com/teams/1631820575924_red-2021-worlds.png"
+      },
+      {
+        "id": "cblol-vks",
+        "name": "Vivo Keyd Stars",
+        "code": "VKS",
+        "image": "https://static.lolesports.com/teams/1670542079678_vks.png"
+      }
+    ]
+  },
+  "LCS": {
+    "season": "2026",
+    "source": "https://lolesports.com/pt-BR/gpr/2026/current",
+    "teams": [
+      {
+        "id": "lcs-c9",
+        "name": "Cloud9 Kia",
+        "code": "C9",
+        "image": "https://static.lolesports.com/teams/1736924120254_C9Kia_IconBlue_Transparent_2000x2000.png"
+      },
+      {
+        "id": "lcs-dig",
+        "name": "Dignitas",
+        "code": "DIG",
+        "image": "https://static.lolesports.com/teams/DIG-FullonDark.png"
+      },
+      {
+        "id": "lcs-dsg",
+        "name": "Disguised",
+        "code": "DSG",
+        "image": "https://static.lolesports.com/teams/1731496922454_Disguised-Wordmark-Yellow-Main.png"
+      },
+      {
+        "id": "lcs-fly",
+        "name": "FlyQuest",
+        "code": "FLY",
+        "image": "https://static.lolesports.com/teams/flyquest-new-on-dark.png"
+      },
+      {
+        "id": "lcs-lyon",
+        "name": "LYON",
+        "code": "LYON",
+        "image": "https://static.lolesports.com/teams/1743717443673_isotypelyon-03.png"
+      },
+      {
+        "id": "lcs-sen",
+        "name": "Sentinels",
+        "code": "SEN",
+        "image": "https://static.lolesports.com/teams/1767769784669_Sentinels_2020_Icon.png"
+      },
+      {
+        "id": "lcs-sr",
+        "name": "Shopify Rebellion",
+        "code": "SR",
+        "image": "https://static.lolesports.com/teams/1701424227458_Teams204_Shopify_1632869404072.png"
+      },
+      {
+        "id": "lcs-tlaw",
+        "name": "Team Liquid Alienware",
+        "code": "TLAW",
+        "image": "https://static.lolesports.com/teams/1769357207762_TLAlienware_Minimal_Bug-White.png"
+      }
+    ]
+  },
+  "APAC": {
+    "season": "2026",
+    "source": "https://lolesports.com/pt-BR/gpr/2026/current",
+    "teams": [
+      {
+        "id": "apac-cfo",
+        "name": "CTBC Flying Oyster",
+        "code": "CFO",
+        "image": "https://static.lolesports.com/teams/1656307849320_CFO_Logo.png"
+      },
+      {
+        "id": "apac-dfm",
+        "name": "DetonatioN FocusMe",
+        "code": "DFM",
+        "image": "https://static.lolesports.com/teams/1673415140442_dfm.png"
+      },
+      {
+        "id": "apac-shg",
+        "name": "Fukuoka SoftBank HAWKS gaming",
+        "code": "SHG",
+        "image": "https://static.lolesports.com/teams/1725885083108_SHG_White_Main.png"
+      },
+      {
+        "id": "apac-gam",
+        "name": "GAM Esports",
+        "code": "GAM",
+        "image": "https://static.lolesports.com/teams/1643263093448_GAMyellow.png"
+      },
+      {
+        "id": "apac-gz",
+        "name": "Ground Zero Gaming",
+        "code": "GZ",
+        "image": "https://static.lolesports.com/teams/1766395585595_LCP_TEAMLogo_GZ_Full_B.png"
+      },
+      {
+        "id": "apac-mvk",
+        "name": "MVK Esports",
+        "code": "MVK",
+        "image": "https://static.lolesports.com/teams/1767089709161_White_Logo.png"
+      },
+      {
+        "id": "apac-dcg",
+        "name": "Relove Deep Cross Gaming",
+        "code": "DCG",
+        "image": "https://static.lolesports.com/teams/1785400397160_LCP_DCG_Full_W1.png"
+      },
+      {
+        "id": "apac-tsw",
+        "name": "Team Secret Whales",
+        "code": "TSW",
+        "image": "https://static.lolesports.com/teams/1774598000328_White_EyeText_600p.png"
+      }
+    ]
+  }
+}
