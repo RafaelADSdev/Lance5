@@ -211,11 +211,12 @@ function requireSetup(room) {
 
 function upsertTeam(store, record, input) {
   const { room } = record;
-  requireSetup(room);
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new HttpError(400, 'Informe os dados do time.');
   }
 
+  const existing = room.teams.find(({ captainId }) => captainId === input.captainId);
+  if (!existing) requireSetup(room);
   const player = room.players.find(({ id }) => id === input.captainId);
   if (!player) throw new HttpError(404, 'Escolha um capitão cadastrado nesta sala.');
   const name = typeof input.name === 'string' ? input.name.trim() : '';
@@ -223,11 +224,9 @@ function upsertTeam(store, record, input) {
     throw new HttpError(400, 'Informe um nome de time com até 48 caracteres.');
   }
 
-  const teamIndex = room.teams.findIndex(({ captainId }) => captainId === player.id);
-  const existing = room.teams[teamIndex];
-  const replacesLogo = Object.hasOwn(input, 'logoId') || Object.hasOwn(input, 'logo');
-  const { logoId = '', logo = '' } = replacesLogo ? input : (existing ?? {});
-  if (replacesLogo) {
+  const team = existing ?? { captainId: player.id, balance: STARTING_BALANCE, players: [] };
+  if (Object.hasOwn(input, 'logoId') || Object.hasOwn(input, 'logo')) {
+    const { logoId = '', logo = '' } = input;
     if (typeof logoId !== 'string' || typeof logo !== 'string' || (logoId && logo)) {
       throw new HttpError(400, 'Escolha um escudo do catálogo ou envie uma imagem.');
     }
@@ -237,16 +236,19 @@ function upsertTeam(store, record, input) {
     if (logo && !logo.startsWith('data:image/') && !logo.startsWith(`/api/rooms/${room.id}/photos/`)) {
       throw new HttpError(400, 'Envie um arquivo de imagem para usar como escudo.');
     }
+    const storedLogo = logo ? store.savePhoto(logo, room.id) : '';
+    if (logoId) team.logoId = logoId;
+    else delete team.logoId;
+    if (storedLogo) team.logo = storedLogo;
+    else delete team.logo;
   }
-  const storedLogo = replacesLogo && logo ? store.savePhoto(logo, room.id) : logo;
-  const team = { captainId: player.id, balance: existing?.balance ?? STARTING_BALANCE, players: existing?.players ?? [], name };
-  if (logoId) team.logoId = logoId;
-  if (storedLogo) team.logo = storedLogo;
 
-  player.captain = true;
-  if (teamIndex === -1) room.teams.push(team);
-  else room.teams[teamIndex] = team;
-  prepareTeams(record);
+  team.name = name;
+  if (!existing) {
+    player.captain = true;
+    room.teams.push(team);
+    prepareTeams(record);
+  }
 }
 
 function upsertPlayer(store, record, player, { requireRiotId = false } = {}) {

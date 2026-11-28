@@ -97,7 +97,9 @@ export function TeamDialog({ existing, captains, captain, saving, onUpload, onSa
 
     setError('');
     try {
-      await onSave({ captainId, name: name.trim(), logoId, logo });
+      const identity = { captainId, name: name.trim() };
+      const logoChanged = logoId !== (existing?.logoId ?? '') || logo !== (existing?.logo ?? '');
+      await onSave(logoChanged ? { ...identity, logoId, logo } : identity);
     } catch (reason) {
       setError(reason?.message || 'Não foi possível salvar o time.');
     }

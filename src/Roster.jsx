@@ -247,7 +247,7 @@ function TeamCard({ team, playerById, onEdit }) {
           <div className="roster-team__balance" aria-label={`${team.balance} moedas disponíveis`}>
             <Coins size={18} aria-hidden="true" /> <strong>{team.balance}</strong>
           </div>
-          {onEdit && <button className="roster-icon-button" type="button" title="Editar time" aria-label={`Editar ${name}`} onClick={() => onEdit(team)}><Pencil size={15} aria-hidden="true" /></button>}
+          {onEdit && <button className="roster-icon-button" type="button" title="Editar nome e escudo" aria-label={`Editar ${name}`} onClick={() => onEdit(team)}><Pencil size={15} aria-hidden="true" /></button>}
         </div>
       </header>
       <ul className="roster-team__members">
@@ -280,7 +280,8 @@ export function TeamsView({ room, viewer, onSave }) {
   const playerById = new Map(room.players.map((player) => [player.id, player]));
   const captains = new Set(room.teams.map((team) => team.captainId));
   const eligible = room.players.filter((player) => !player.captain && !captains.has(player.id));
-  const canEdit = viewer?.role === 'organizer' && room.status === 'setup' && Boolean(onSave);
+  const canEdit = viewer?.role === 'organizer' && Boolean(onSave);
+  const canCreate = canEdit && room.status === 'setup';
 
   async function save(team) {
     setSaving(true);
@@ -294,7 +295,7 @@ export function TeamsView({ room, viewer, onSave }) {
 
   return (
     <section className="roster-teams-section" aria-label="Times">
-      {canEdit && (
+      {canCreate && (
         <div className="roster-panel roster-panel__toolbar roster-teams__toolbar">
           <div>
             <span className="roster-panel__count"><Swords size={17} aria-hidden="true" /> {room.teams.length} {room.teams.length === 1 ? 'time' : 'times'}</span>
@@ -310,9 +311,9 @@ export function TeamsView({ room, viewer, onSave }) {
           {room.teams.map((team) => <TeamCard key={team.captainId} team={team} playerById={playerById} onEdit={canEdit ? (current) => setEditor({ team: current }) : undefined} />)}
         </section>
       ) : (
-        <div className="roster-panel"><RosterEmpty icon={Swords} title="Nenhum time formado" description={canEdit && !eligible.length ? 'Cadastre um jogador para criar o primeiro time.' : 'Os times aparecem assim que os capitães forem definidos.'} /></div>
+        <div className="roster-panel"><RosterEmpty icon={Swords} title="Nenhum time formado" description={canCreate && !eligible.length ? 'Cadastre um jogador para criar o primeiro time.' : 'Os times aparecem assim que os capitães forem definidos.'} /></div>
       )}
-      {canEdit && editor && (
+      {canEdit && editor && (editor.team || canCreate) && (
         <DialogFrame title={editor.team ? 'Editar time' : 'Criar time'} className="roster-dialog--team" onClose={() => setEditor(null)} locked={saving}>
           <TeamDialog existing={editor.team} captain={playerById.get(editor.team?.captainId)} captains={eligible} saving={saving}
             onUpload={(file) => resizePhoto(file, { logo: true })} onSave={save} onClose={() => setEditor(null)} />

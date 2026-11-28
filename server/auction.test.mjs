@@ -76,7 +76,7 @@ function turnAction(room, type, extra = {}) {
   };
 }
 
-test('organizers can create teams and preserve their names and logos into the draft', async (testContext) => {
+test('organizers can create teams during setup and edit their identity throughout the draft', async (testContext) => {
   const directory = await mkdtemp(join(tmpdir(), 'resenha-team-'));
   const clock = fakeClock();
   let app = await startServer(directory, createRiotLookup(), clock);
@@ -157,7 +157,38 @@ test('organizers can create teams and preserve their names and logos into the dr
   const started = await action({ type: 'start' });
   assert.equal(started.status, 200);
   assert.deepEqual(started.data.room.teams[1], persisted);
-  assert.equal((await action({ type: 'upsertTeam', team })).status, 409);
+
+  const firstBid = await action(turnAction(started.data.room, 'bid', { amount: 3 }));
+  assert.equal(firstBid.status, 200);
+  const winner = await action(turnAction(firstBid.data.room, 'bid', { amount: 7 }), member.token);
+  assert.equal(winner.status, 200);
+  const beforeLiveEdit = winner.data.room;
+  assert.deepEqual(beforeLiveEdit.bid, { captainId: captain.id, amount: 7 });
+  const newTeam = { captainId: beforeLiveEdit.currentId, name: 'Time novo' };
+  const liveTeam = { ...team, name: 'Time ao vivo', logoId: officialLogo, balance: 0, players: [] };
+  assert.equal((await action({ type: 'upsertTeam', team: liveTeam }, member.token)).status, 403);
+  assert.equal((await action({ type: 'upsertTeam', team: newTeam })).status, 409);
+  const liveEdit = await action({ type: 'upsertTeam', team: liveTeam });
+  assert.equal(liveEdit.status, 200);
+  assert.deepEqual(liveEdit.data.room, {
+    ...beforeLiveEdit,
+    teams: [beforeLiveEdit.teams[0], { captainId: captain.id, balance: 25, players: [], name: 'Time ao vivo', logoId: officialLogo }],
+  });
+
+  clock.advanceTo(beforeLiveEdit.deadlineAt);
+  const completed = (await roomRequest()).data.room;
+  assert.equal(completed.status, 'complete');
+  const award = { playerId: beforeLiveEdit.currentId, price: 7 };
+  assert.deepEqual(completed.history, [{ playerId: award.playerId, captainId: captain.id, amount: award.price }]);
+  const finishedTeam = { ...team, name: 'Time campeão', logo, balance: 0, players: [] };
+  assert.equal((await action({ type: 'upsertTeam', team: finishedTeam }, member.token)).status, 403);
+  assert.equal((await action({ type: 'upsertTeam', team: newTeam })).status, 409);
+  const finishedEdit = await action({ type: 'upsertTeam', team: finishedTeam });
+  assert.equal(finishedEdit.status, 200);
+  assert.deepEqual(finishedEdit.data.room, {
+    ...completed,
+    teams: [completed.teams[0], { captainId: captain.id, balance: 18, players: [award], name: 'Time campeão', logo }],
+  });
 });
 
 test('resets only for accepted bids, rejects stale turns, and advances with no viewers', async (testContext) => {
