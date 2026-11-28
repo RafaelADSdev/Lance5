@@ -11,8 +11,9 @@ const tabs = [
   { id: 'matches', label: 'Partidas', icon: Swords },
 ];
 
+const soloQueueLabel = 'Solo/Duo';
 const queueLabels = {
-  SOLORANKED: 'Solo/Duo', RANKED_SOLO_5X5: 'Solo/Duo', SOLO: 'Solo/Duo', 420: 'Solo/Duo',
+  SOLORANKED: soloQueueLabel, RANKED_SOLO_5X5: soloQueueLabel, SOLO: soloQueueLabel, 420: soloQueueLabel,
   FLEXRANKED: 'Flex', RANKED_FLEX_SR: 'Flex', FLEX: 'Flex', 440: 'Flex',
   ARAM: 'ARAM', 450: 'ARAM', ARAM_MAYHEM: 'ARAM Caos',
   NORMAL: 'Normal', NORMALBLIND: 'Normal', NORMALDRAFT: 'Normal', DRAFT: 'Normal', 400: 'Normal', 430: 'Normal',
@@ -190,22 +191,24 @@ function HistoricalRank({ rank }) {
 }
 
 function SeasonHistory({ seasons }) {
-  const rows = seasons.flatMap((season) => (season.entries ?? []).map((entry) => ({ season, ...entry })));
+  const rows = seasons.flatMap((season) => (season.entries ?? [])
+    .filter(({ queue }) => queueName(queue) === soloQueueLabel)
+    .map((entry) => ({ season, ...entry })));
   return (
     <section className="opgg-section">
-      <h3><History size={17} aria-hidden="true" /> Histórico de temporadas</h3>
+      <h3><History size={17} aria-hidden="true" /> Histórico de temporadas <span>{soloQueueLabel}</span></h3>
       {rows.length ? (
         <div className="opgg-table-scroll">
           <table className="opgg-table">
-            <thead><tr><th scope="col">Temporada</th><th scope="col">Fila</th><th scope="col">Elo final</th><th scope="col">Pico de elo</th></tr></thead>
+            <thead><tr><th scope="col">Temporada</th><th scope="col">Elo final</th><th scope="col">Pico de elo</th></tr></thead>
             <tbody>{rows.map(({ season, queue, end, peak }, index) => (
               <tr key={`${season.id}-${queue}-${index}`}>
-                <th scope="row">{season.name ?? season.year ?? season.id}</th><td>{queueName(queue)}</td><td><HistoricalRank rank={end} /></td><td><HistoricalRank rank={peak} /></td>
+                <th scope="row">{season.name ?? season.year ?? season.id}</th><td><HistoricalRank rank={end} /></td><td><HistoricalRank rank={peak} /></td>
               </tr>
             ))}</tbody>
           </table>
         </div>
-      ) : <EmptySection>O OP.GG não retornou temporadas anteriores para este perfil.</EmptySection>}
+      ) : <EmptySection>Sem histórico de temporadas na fila Solo/Duo.</EmptySection>}
     </section>
   );
 }
