@@ -459,6 +459,17 @@
   .roster-profile-button svg { display: none; }
 }
 
+@media (max-width: 400px) {
+  .roster-table th, .roster-table td { padding-inline: 6px; }
+  .roster-table:has(.roster-table__actions) th:first-child { width: auto; }
+  .roster-table:has(.roster-table__actions) thead th:nth-child(2) { width: 86px; }
+  .roster-table .roster-table__actions { width: 106px; }
+  .roster-table__actions > div { gap: 3px; }
+  .roster-table__actions .roster-icon-button { width: 29px; }
+  .roster-table .roster-avatar { width: 27px; height: 27px; }
+  .roster-table .roster-lane { gap: 3px; padding-inline: 4px; }
+}
+
 @media (max-width: 360px) {
   .roster-table .roster-lane .lane-icon { font-size: 13px; }
   .roster-profile-button > span:first-of-type { display: none; }
