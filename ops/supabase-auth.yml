@@ -1,0 +1,64 @@
+name: resenha-draft-auth
+
+services:
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      POSTGRES_DB: resenha
+      POSTGRES_USER: resenha_auth
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=25"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "resenha_auth", "-d", "resenha"]
+      interval: 5s
+      timeout: 3s
+      retries: 18
+    volumes:
+      - auth-data:/var/lib/postgresql/data
+      - ./10-auth.sql:/docker-entrypoint-initdb.d/10-auth.sql:ro
+    networks:
+      - private
+
+  auth:
+    image: supabase/gotrue:v2.197.0
+    container_name: resenha-auth
+    restart: unless-stopped
+    mem_limit: 128m
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      API_EXTERNAL_URL: ${APP_ORIGIN:?}/auth/v1
+      GOTRUE_SITE_URL: ${APP_ORIGIN:?}
+      GOTRUE_URI_ALLOW_LIST: "${APP_ORIGIN:?}/**,http://127.0.0.1:4173/**,http://localhost:5173/**,http://127.0.0.1:5173/**"
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      PORT: "9999"
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://resenha_auth:${POSTGRES_PASSWORD:?}@database:5432/resenha?sslmode=disable
+      DB_NAMESPACE: auth
+      GOTRUE_JWT_SECRET: ${AUTH_JWT_SECRET:?}
+      GOTRUE_JWT_EXP: "3600"
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_DISABLE_SIGNUP: "false"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
+      GOTRUE_PASSWORD_MIN_LENGTH: "8"
+      GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION: "true"
+    networks:
+      - private
+      - web
+
+networks:
+  private:
+    internal: true
+  web:
+    external: true
+    name: vercuno-public
+
+volumes:
+  auth-data:

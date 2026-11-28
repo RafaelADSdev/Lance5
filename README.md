@@ -1,0 +1,39 @@
+# Resenha Draft
+
+Uma sala de leilão para montar os times de um campeonato de League of Legends entre amigos. Requer Node.js 22.12 ou mais recente.
+
+## Jogar pela internet
+
+Abra [Resenha Draft na StayCloud](https://camp.srv1113578.stayx.cloud/) e entre com e-mail e senha. Em **Minhas salas**, você pode criar um leilão ou colar um convite. O convite de capitão vincula a função à primeira conta que o usa. Depois disso, o capitão pode voltar à sala pela sua conta.
+
+## Abrir a sala
+
+```powershell
+npm install
+npm run build
+npm start
+```
+
+Abra [Resenha Draft](http://127.0.0.1:4173/). Use **Ver demonstração** para testar com jogadores fictícios em outra sala. Para habilitar o login no desenvolvimento, preencha `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` no `.env`. Defina `AUTH_REQUIRED=true` onde o login deve ser obrigatório.
+
+1. Em **Jogadores**, cadastre o nick, a rota e uma foto. Marque **Fill** se a pessoa puder jogar em outras rotas e indique pelo menos dois capitães.
+2. Em **Convidar**, copie um link individual para cada capitão. Use o link de espectadores para quem vai apenas acompanhar. O navegador que criou a sala guarda o acesso de organizador.
+3. Clique em **Sortear e iniciar**. O leilão revela os jogadores um por vez. Cada capitão recebe 25 moedas e pode arrematar até quatro jogadores. O lance começa em uma moeda, sobe de moeda em moeda ou mais e preserva uma moeda para cada vaga restante.
+4. Cada lote começa com **10 segundos**. Os capitães dão lances na ordem da tela, da esquerda para a direita e depois de volta. Cada lance válido reinicia o relógio. **Passar a vez** avança a ordem e mantém o tempo restante. O organizador pode agir pelo capitão da vez.
+5. Quando o relógio zera, o maior lance vence automaticamente. Se ninguém deu lance, o jogador fica sem time e o próximo lote começa. Abra **Times** para ver as escalações.
+
+O servidor guarda salas e fotos em `.data/`. Para compartilhar na mesma rede, copie `.env.example` para `.env`, altere `HOST` para `0.0.0.0` e reinicie. Abra a sala pelo IP do computador na rede antes de copiar os convites. Para amigos fora da rede, execute o servidor em um endereço acessível ao grupo e use armazenamento persistente.
+
+## Riot API e OP.GG
+
+Use **Buscar ícone** com o Riot ID completo, como `Nick#TAG`, para importar a imagem oficial do perfil brasileiro pelo Data Dragon. Com uma `RIOT_API_KEY` válida no `.env`, a busca dá preferência à API da Riot. Quando a chave está ausente, expirada ou o serviço está indisponível, o OP.GG MCP localiza o perfil. [Riot Developer Portal](https://developer.riotgames.com/docs/portal#api-keys) · [Documentação de League of Legends](https://developer.riotgames.com/docs/lol)
+
+Depois de cadastrar um jogador com Riot ID, abra o perfil na lista de jogadores para consultar as filas ranqueadas, o histórico de elo, os campeões da temporada e até 20 partidas recentes com placar detalhado. A ficha mostra os dados disponíveis no MCP oficial do OP.GG para o servidor BR. O botão **Abrir no OP.GG** leva ao perfil completo no site. [OP.GG MCP](https://op.gg/pt/open-source/opgg-mcp)
+
+Para trabalhar no código, use `npm run dev`. Rode `npm test` para verificar o servidor.
+
+## Publicação automática
+
+Cada push na `main` inicia o workflow **Publicar Resenha Draft**. O GitHub Actions roda `npm ci`, testes e build antes de enviar o pacote à VPS por SSH. O servidor verifica o commit, a saúde do contêiner e a página antes de concluir a publicação. Em caso de falha, o script restaura a instância anterior.
+
+A configuração do Supabase Auth e do Traefik está em `ops/`. A VPS guarda a configuração em `/srv/resenha-draft/shared/.env` e as salas e fotos em `/srv/resenha-draft/shared/data`. O Supabase Auth usa um banco PostgreSQL e um volume dedicados ao campeonato.

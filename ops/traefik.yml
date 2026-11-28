@@ -1,0 +1,33 @@
+http:
+  routers:
+    resenha-draft:
+      rule: "Host(`camp.srv1113578.stayx.cloud`)"
+      entryPoints: [websecure]
+      service: resenha-draft
+      tls:
+        certResolver: le
+    resenha-draft-auth:
+      rule: "Host(`camp.srv1113578.stayx.cloud`) && PathPrefix(`/auth/v1/`)"
+      entryPoints: [websecure]
+      service: resenha-draft-auth
+      middlewares: [resenha-draft-auth-prefix, resenha-draft-auth-rate]
+      tls:
+        certResolver: le
+  middlewares:
+    resenha-draft-auth-prefix:
+      stripPrefix:
+        prefixes: [/auth/v1]
+    resenha-draft-auth-rate:
+      rateLimit:
+        average: 20
+        burst: 40
+        period: 1m
+  services:
+    resenha-draft:
+      loadBalancer:
+        servers:
+          - url: http://resenha-draft:4173
+    resenha-draft-auth:
+      loadBalancer:
+        servers:
+          - url: http://resenha-auth:9999

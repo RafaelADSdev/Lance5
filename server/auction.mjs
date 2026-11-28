@@ -1,0 +1,382 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import { HttpError } from './errors.mjs';
+import { hash, token } from './store.mjs';
+
+const STARTING_BALANCE = 25;
+const TEAM_SIZE = 5;
+const MAX_PLAYERS = 60;
+const LOT_MS = 10_000;
+const LANES = new Set(['top', 'jungle', 'mid', 'adc', 'support', 'fill']);
+const DEMO_PLAYERS = [
+  ['Vex do Barão', 'mid', 'Vex', true, false],
+  ['Maré de Noxus', 'support', 'Nami', true, true],
+  ['Bardo do Zap', 'support', 'Bard', false, false],
+  ['Farol do Topo', 'top', 'Sett', false, false],
+  ['Gank de Pijama', 'jungle', 'Ekko', false, true],
+  ['Sentinela do Mid', 'mid', 'Ahri', false, false],
+  ['Mira de Padaria', 'adc', 'Jhin', false, false],
+  ['Tormenta do Rift', 'jungle', 'Vi', false, false],
+  ['Dona do Topo', 'top', 'Irelia', false, false],
+  ['Toca Qualquer Lane', 'fill', 'Jinx', false, true],
+];
+
+function roomName(value, defaultName) {
+  if (value === undefined && defaultName) return defaultName;
+  if (typeof value !== 'string' || !value.trim() || value.trim().length > 60) {
+    throw new HttpError(400, 'Informe um nome de sala com até 60 caracteres.');
+  }
+  return value.trim();
+}
+
+function prepareTeams(record) {
+  const captains = record.room.players.filter((player) => player.captain);
+  record.room.teams = captains.map((player) => ({
+    captainId: player.id,
+    balance: STARTING_BALANCE,
+    players: [],
+  }));
+  record.auth.captains = Object.fromEntries(captains.map(({ id }) => [
+    id, record.auth.captains[id] ?? token(),
+  ]));
+  const memberships = record.auth.captainUserIds ?? {};
+  record.auth.captainUserIds = Object.fromEntries(captains
+    .filter(({ id }) => memberships[id])
+    .map(({ id }) => [id, memberships[id]]));
+}
+
+export function createRoom(store, input, userId = null) {
+  const id = store.nextId();
+  const organizerToken = token();
+  const demo = input.demo === true;
+  const players = demo ? DEMO_PLAYERS.map(([nick, lane, champion, captain, fill]) => ({
+    id: randomUUID(),
+    nick,
+    lane,
+    captain,
+    fill,
+    riotId: '',
+    photo: `https://ddragon.leagueoflegends.com/cdn/16.23.1/img/champion/${champion}.png`,
+  })) : [];
+  const record = {
+    room: {
+      id,
+      name: roomName(input.name, demo ? 'Demonstração da Resenha' : 'Leilão da Resenha'),
+      demo,
+      status: 'setup',
+      players,
+      teams: [],
+      queue: [],
+      currentId: null,
+      bid: null,
+      history: [],
+      deadlineAt: null,
+      turnCaptainId: null,
+      turnDirection: 1,
+      turnVersion: 0,
+    },
+    auth: { organizerHash: hash(organizerToken), organizerUserId: userId, captains: {}, captainUserIds: {} },
+    turn: null,
+    revision: 1,
+  };
+  prepareTeams(record);
+  store.save(record);
+  return { roomId: id, token: organizerToken };
+}
+
+function getInviteViewer(record, authorization) {
+  const key = /^Bearer ([\w-]{43})$/i.exec(authorization)?.[1];
+  if (!key) throw new HttpError(401, 'Este convite é inválido.', 'INVITE_INVALID');
+
+  if (hash(key) === record.auth.organizerHash) return { role: 'organizer' };
+
+  const captain = Object.entries(record.auth.captains).find(([, value]) => value === key);
+  if (captain) return { role: 'captain', captainId: captain[0] };
+
+  throw new HttpError(401, 'Este convite é inválido ou foi revogado.', 'INVITE_INVALID');
+}
+
+export function findMembership(record, userId) {
+  if (!userId) return null;
+  if (record.auth.organizerUserId === userId) return { role: 'organizer' };
+  const captain = Object.entries(record.auth.captainUserIds ?? {}).find(([, owner]) => owner === userId);
+  return captain ? { role: 'captain', captainId: captain[0] } : null;
+}
+
+export function getViewer(store, record, authorization, userId) {
+  const membership = findMembership(record, userId);
+  if (!authorization) return membership ?? { role: 'spectator' };
+
+  const invited = getInviteViewer(record, authorization);
+  const auth = record.auth;
+  const ownerId = invited.role === 'organizer' ? auth.organizerUserId : auth.captainUserIds?.[invited.captainId];
+  if (ownerId && !userId) throw new HttpError(401, 'Entre com a conta que vinculou este convite.', 'AUTH_REQUIRED');
+  if (ownerId && ownerId !== userId) {
+    throw new HttpError(403, 'Este convite já foi vinculado a outra conta.', 'INVITE_CLAIMED');
+  }
+  if (membership && (membership.role !== invited.role || membership.captainId !== invited.captainId)) {
+    throw new HttpError(403, 'Sua conta já tem uma função nesta sala.', 'ROOM_ROLE_CONFLICT');
+  }
+
+  if (!ownerId && userId) {
+    if (invited.role === 'organizer') auth.organizerUserId = userId;
+    else {
+      auth.captainUserIds ??= {};
+      auth.captainUserIds[invited.captainId] = userId;
+    }
+    record.revision += 1;
+    store.save(record);
+  }
+  return invited;
+}
+
+export function snapshot(record, viewer, serverTime) {
+  const result = { room: record.room, viewer, revision: record.revision, serverTime };
+  if (viewer.role === 'organizer') result.invites = { captains: record.auth.captains };
+  return result;
+}
+
+export function requireOrganizer(viewer) {
+  if (viewer.role !== 'organizer') {
+    throw new HttpError(403, 'Somente quem organiza a sala pode fazer isso.');
+  }
+}
+
+export function parseRiotId(value) {
+  const split = typeof value === 'string' ? value.trim().split('#') : [];
+  const gameName = split[0]?.trim();
+  const tagLine = split[1]?.trim();
+  if (split.length !== 2 || !gameName || !tagLine || gameName.length > 32 || tagLine.length > 16 ||
+      !gameName.isWellFormed() || !tagLine.isWellFormed() || /^\.{1,2}$/.test(gameName) || /^\.{1,2}$/.test(tagLine) ||
+      /[\p{Cc}]/u.test(gameName) || /[\s\p{Cc}]/u.test(tagLine)) {
+    throw new HttpError(400, 'Informe o Riot ID no formato Nome#TAG.');
+  }
+  return { gameName, tagLine, riotId: `${gameName}#${tagLine}` };
+}
+
+function requireSetup(room) {
+  if (room.status !== 'setup') {
+    throw new HttpError(409, 'O cadastro fica fechado depois que o leilão começa.');
+  }
+}
+
+function upsertPlayer(store, record, player) {
+  const { room } = record;
+  requireSetup(room);
+  if (!player || typeof player !== 'object' || Array.isArray(player)) {
+    throw new HttpError(400, 'Informe os dados do jogador.');
+  }
+
+  const nick = typeof player.nick === 'string' ? player.nick.trim() : '';
+  if (!nick || nick.length > 32 || /[\p{Cc}]/u.test(nick)) {
+    throw new HttpError(400, 'Informe um nick com até 32 caracteres.');
+  }
+  if (!LANES.has(player.lane)) {
+    throw new HttpError(400, 'Escolha a lane principal do jogador.');
+  }
+
+  const existing = player.id === undefined ? -1 : room.players.findIndex(({ id }) => id === player.id);
+  if (player.id !== undefined && existing === -1) {
+    throw new HttpError(404, 'Jogador não encontrado.');
+  }
+  if (existing === -1 && room.players.length >= MAX_PLAYERS) {
+    throw new HttpError(409, 'A sala já atingiu o limite de 60 jogadores.');
+  }
+
+  const riotId = player.riotId ? parseRiotId(player.riotId).riotId : '';
+  if (riotId && room.players.some((other) => (
+    other.id !== player.id && other.riotId.toLowerCase() === riotId.toLowerCase()
+  ))) {
+    throw new HttpError(409, 'Este Riot ID já está cadastrado na sala.');
+  }
+
+  const result = {
+    id: player.id ?? randomUUID(),
+    nick,
+    riotId,
+    photo: store.savePhoto(player.photo, room.id),
+    lane: player.lane,
+    fill: player.lane === 'fill' || player.fill === true,
+    captain: player.captain === true,
+  };
+  if (existing === -1) room.players.push(result);
+  else room.players[existing] = result;
+  prepareTeams(record);
+}
+
+function removePlayer(record, playerId) {
+  requireSetup(record.room);
+  const index = record.room.players.findIndex(({ id }) => id === playerId);
+  if (index === -1) throw new HttpError(404, 'Jogador não encontrado.');
+  record.room.players.splice(index, 1);
+  prepareTeams(record);
+}
+
+function maximumBid(team) {
+  const openSlots = TEAM_SIZE - 1 - team.players.length;
+  return openSlots > 0 ? team.balance - (openSlots - 1) : 0;
+}
+
+function selectTurn(record, includeCurrent = false) {
+  const { room, turn } = record;
+  const lastIndex = room.teams.length - 1;
+  let { index } = turn;
+  let direction = room.turnDirection;
+  const minimum = (room.bid?.amount ?? 0) + 1;
+  room.turnCaptainId = null;
+  room.turnVersion += 1;
+
+  for (let attempt = 0; attempt < lastIndex * 2; attempt += 1) {
+    if (attempt > 0 || !includeCurrent) index += direction;
+    if (index === 0) direction = 1;
+    if (index === lastIndex) direction = -1;
+
+    const team = room.teams[index];
+    if (team.captainId === room.bid?.captainId || turn.passed.includes(team.captainId) ||
+        maximumBid(team) < minimum) continue;
+
+    turn.index = index;
+    room.turnDirection = direction;
+    room.turnCaptainId = team.captainId;
+    return;
+  }
+}
+
+function startAuction(record, now) {
+  const { room } = record;
+  requireSetup(room);
+  const players = room.players.filter((player) => !player.captain).map(({ id }) => id);
+  if (room.teams.length < 2 || players.length === 0) {
+    throw new HttpError(409, 'Defina pelo menos dois capitães e cadastre um jogador para o leilão.');
+  }
+  if (players.length > room.teams.length * (TEAM_SIZE - 1)) {
+    throw new HttpError(409, 'Há mais jogadores do que vagas. Defina mais capitães ou ajuste a lista.');
+  }
+  for (let index = players.length - 1; index > 0; index -= 1) {
+    const pick = randomInt(index + 1);
+    [players[index], players[pick]] = [players[pick], players[index]];
+  }
+  room.status = 'live';
+  room.currentId = players.shift();
+  room.queue = players;
+  room.deadlineAt = now + LOT_MS;
+  record.turn = { index: 0, passed: [] };
+  selectTurn(record, true);
+}
+
+function requireTurn(room, viewer, action) {
+  if (viewer.role === 'spectator' ||
+      (viewer.role === 'captain' && action.captainId !== viewer.captainId)) {
+    throw new HttpError(403, 'Apenas capitães podem agir pelo próprio time.');
+  }
+  if (room.status !== 'live') throw new HttpError(409, 'O leilão não está em andamento.');
+  if (action.playerId !== room.currentId) {
+    throw new HttpError(409, 'O jogador em leilão mudou. Confira a rodada atual.');
+  }
+  if (!room.turnCaptainId || action.captainId !== room.turnCaptainId ||
+      action.turnVersion !== room.turnVersion) {
+    throw new HttpError(409, 'A vez mudou. Confira de quem é a vez antes de agir.');
+  }
+}
+
+function placeBid(record, action, now) {
+  const { room, turn } = record;
+  const team = room.teams[turn.index];
+  if (!Number.isInteger(action.amount) || action.amount <= (room.bid?.amount ?? 0)) {
+    throw new HttpError(409, 'O lance precisa ser de pelo menos 1 moeda acima do lance atual.');
+  }
+
+  const limit = maximumBid(team);
+  if (action.amount > limit) {
+    throw new HttpError(409, `O máximo deste time é ${limit} moedas nesta rodada, considerando as vagas restantes.`);
+  }
+  room.bid = { captainId: team.captainId, amount: action.amount };
+  room.deadlineAt = now + LOT_MS;
+  turn.passed = [];
+  selectTurn(record);
+}
+
+function closeRound(record, now) {
+  const { room, turn } = record;
+  const bid = room.bid;
+
+  if (bid) {
+    const team = room.teams.find(({ captainId }) => captainId === bid.captainId);
+    team.balance -= bid.amount;
+    team.players.push({ playerId: room.currentId, price: bid.amount });
+  }
+
+  room.history.push({ playerId: room.currentId, captainId: bid?.captainId ?? null, amount: bid?.amount ?? 0 });
+  room.currentId = room.queue.shift() ?? null;
+  room.bid = null;
+  if (room.currentId) {
+    room.deadlineAt = now + LOT_MS;
+    turn.passed = [];
+    selectTurn(record);
+  } else {
+    room.status = 'complete';
+    room.deadlineAt = null;
+    room.turnCaptainId = null;
+    room.turnVersion += 1;
+    record.turn = null;
+  }
+}
+
+export function synchronizeAuction(store, record, now) {
+  const { room } = record;
+  if (room.turnVersion === undefined) {
+    room.turnVersion = 0;
+    room.turnCaptainId = null;
+    const leaderIndex = room.teams.findIndex((team) => team.captainId === room.bid?.captainId);
+    room.turnDirection = leaderIndex === room.teams.length - 1 && leaderIndex > 0 ? -1 : 1;
+    room.deadlineAt = room.status === 'live' ? now + LOT_MS : null;
+    record.turn = null;
+    if (room.status === 'live') {
+      record.turn = { index: Math.max(0, leaderIndex), passed: [] };
+      selectTurn(record, leaderIndex < 0);
+    }
+  } else if (room.status === 'live' && now >= room.deadlineAt) {
+    closeRound(record, now);
+  } else {
+    return;
+  }
+
+  record.revision += 1;
+  store.save(record);
+}
+
+export function applyAction(store, record, viewer, action, now) {
+  if (action.type === 'bid' || action.type === 'passTurn') requireTurn(record.room, viewer, action);
+  else requireOrganizer(viewer);
+  const { room } = record;
+
+  switch (action.type) {
+    case 'upsertPlayer':
+      upsertPlayer(store, record, action.player);
+      break;
+    case 'removePlayer':
+      removePlayer(record, action.id);
+      break;
+    case 'start':
+      startAuction(record, now);
+      break;
+    case 'bid':
+      placeBid(record, action, now);
+      break;
+    case 'passTurn':
+      record.turn.passed.push(action.captainId);
+      selectTurn(record);
+      break;
+    case 'award':
+    case 'pass':
+      throw new HttpError(409, 'O lote termina automaticamente quando o cronômetro zera.');
+    case 'rename':
+      room.name = roomName(action.name);
+      break;
+    default:
+      throw new HttpError(400, 'Ação inválida.');
+  }
+
+  record.revision += 1;
+  store.save(record);
+  return snapshot(record, viewer, now);
+}

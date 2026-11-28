@@ -1,0 +1,467 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import {
+  Activity, ArrowDownRight, Check, Coins, Compass, Crown, Crosshair, ExternalLink, GitFork,
+  ImagePlus, Layers, LoaderCircle, Pencil, Search, Shield, Swords,
+  Trash2, UserPlus, Users, X,
+} from 'lucide-react';
+import { OpggProfile } from './OpggProfile.jsx';
+import './roster.css';
+
+const lanes = {
+  top: { label: 'Top', icon: Layers },
+  jungle: { label: 'Jungle', icon: GitFork },
+  mid: { label: 'Mid', icon: ArrowDownRight },
+  adc: { label: 'ADC', icon: Crosshair },
+  support: { label: 'Suporte', icon: Shield },
+  fill: { label: 'Fill', icon: Compass },
+};
+
+const teamSize = 5;
+
+function PlayerImage({ photo }) {
+  const [failed, setFailed] = useState(false);
+
+  return failed ? null : <img src={photo} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+}
+
+export function Avatar({ player, className = '' }) {
+  const nick = player?.nick?.trim() || '';
+  const initials = nick.split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('');
+
+  return (
+    <span className={`roster-avatar ${className}`} aria-hidden="true">
+      {initials || <Users size={19} />}
+      {player?.photo && <PlayerImage key={player.photo} photo={player.photo} />}
+    </span>
+  );
+}
+
+export function LaneBadge({ lane, fill }) {
+  const { label, icon: Icon } = lanes[lane] ?? lanes.fill;
+
+  return (
+    <span className={`roster-lane roster-lane--${lane || 'fill'}`}>
+      <Icon size={14} aria-hidden="true" />
+      <span>{label}{fill && lane !== 'fill' ? ' + Fill' : ''}</span>
+    </span>
+  );
+}
+
+function CaptainBadge() {
+  return <span className="roster-captain"><Crown size={14} aria-hidden="true" /> Capitão</span>;
+}
+
+function RosterEmpty({ icon: Icon, title, description }) {
+  return (
+    <div className="roster-empty">
+      <span className="roster-empty__icon"><Icon size={22} aria-hidden="true" /></span>
+      <h2>{title}</h2>
+      <p>{description}</p>
+    </div>
+  );
+}
+
+function DialogFrame({ title, children, onClose, locked = false, className = '' }) {
+  const dialog = useRef(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const element = dialog.current;
+    element.showModal();
+    element.querySelector('[data-dialog-focus]')?.focus();
+    return () => element.close();
+  }, []);
+
+  return (
+    <dialog
+      className={`roster-dialog ${className}`}
+      ref={dialog}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!locked) onClose();
+      }}
+    >
+      <div className="roster-dialog__heading">
+        <h2 id={titleId}>{title}</h2>
+        <button className="roster-icon-button" type="button" onClick={onClose} disabled={locked} aria-label="Fechar">
+          <X size={19} aria-hidden="true" />
+        </button>
+      </div>
+      {children}
+    </dialog>
+  );
+}
+
+function RemoveDialog({ player, onClose, onRemove }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function remove() {
+    setBusy(true);
+    setError('');
+
+    try {
+      await onRemove(player.id);
+      onClose();
+    } catch (reason) {
+      setError(reason.message || 'Não foi possível remover o jogador.');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <DialogFrame title="Remover jogador" onClose={onClose} locked={busy}>
+      <p className="roster-dialog__description"><strong>{player.nick}</strong> será removido desta sala.</p>
+      {error && <p className="roster-form__error" role="alert">{error}</p>}
+      <div className="roster-dialog__actions">
+        <button className="roster-button" type="button" onClick={onClose} disabled={busy} data-dialog-focus>Cancelar</button>
+        <button className="roster-button roster-button--danger" type="button" onClick={remove} disabled={busy}>
+          {busy ? 'Removendo…' : 'Remover'}
+        </button>
+      </div>
+    </DialogFrame>
+  );
+}
+
+function opggUrl(riotId) {
+  const split = riotId.lastIndexOf('#');
+  const name = encodeURIComponent(riotId.slice(0, split));
+  const tag = encodeURIComponent(riotId.slice(split + 1));
+  return `https://op.gg/pt/lol/summoners/br/${name}-${tag}`;
+}
+
+function ProfileDialog({ roomId, player, sessionToken, onClose }) {
+  return (
+    <DialogFrame className="roster-dialog--opgg" title="Perfil no OP.GG" onClose={onClose}>
+      <div className="roster-profile">
+        <header className="roster-profile__identity">
+          <div className="roster-person">
+            <Avatar player={player} />
+            <div className="roster-person__name"><strong>{player.nick}</strong><span>{player.riotId}</span></div>
+          </div>
+          <a className="roster-button" href={opggUrl(player.riotId)} target="_blank" rel="noopener noreferrer">
+            Abrir no OP.GG <ExternalLink size={15} aria-hidden="true" />
+          </a>
+        </header>
+        <OpggProfile roomId={roomId} player={player} token={sessionToken} />
+      </div>
+    </DialogFrame>
+  );
+}
+
+export function PlayersView({ room, viewer, sessionToken, onEdit, onRemove }) {
+  const canEdit = viewer?.role === 'organizer' && room.status === 'setup';
+  const [removeId, setRemoveId] = useState(null);
+  const [profileId, setProfileId] = useState(null);
+  const selectedForRemoval = room.players.find((player) => player.id === removeId);
+  const selectedProfile = room.players.find((player) => player.id === profileId);
+  const playerCount = room.players.length;
+
+  return (
+    <section className="roster-panel roster-players" aria-label="Lista de jogadores">
+      <div className="roster-panel__toolbar">
+        <span className="roster-panel__count"><Users size={17} aria-hidden="true" /> {playerCount} {playerCount === 1 ? 'jogador' : 'jogadores'}</span>
+        {canEdit && (
+          <button type="button" className="roster-button roster-button--primary" onClick={() => onEdit(null)}>
+            <UserPlus size={17} aria-hidden="true" /> Cadastrar jogador
+          </button>
+        )}
+      </div>
+      {playerCount > 0 ? (
+        <table className="roster-table">
+          <thead>
+            <tr>
+              <th scope="col">Jogador</th>
+              <th scope="col">Lane</th>
+              <th scope="col" className="roster-table__role">Função</th>
+              {canEdit && <th scope="col" className="roster-table__actions">Ações</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {room.players.map((player) => (
+              <tr key={player.id}>
+                <th scope="row">
+                  <div className="roster-person">
+                    <Avatar player={player} />
+                    <div className="roster-person__name">
+                      <strong>{player.nick}</strong>
+                      {player.riotId && (
+                        <button className="roster-profile-button" type="button" onClick={() => setProfileId(player.id)} aria-label={`Ver perfil de ${player.nick} no OP.GG`}>
+                          <Activity size={14} aria-hidden="true" /><span>{player.riotId}</span><span className="roster-profile-button__label">OP.GG</span>
+                        </button>
+                      )}
+                      {player.captain && <span className="roster-person__mobile-role">Capitão</span>}
+                    </div>
+                  </div>
+                </th>
+                <td><LaneBadge lane={player.lane} fill={player.fill} /></td>
+                <td className="roster-table__role">{player.captain ? <CaptainBadge /> : 'Jogador'}</td>
+                {canEdit && (
+                  <td className="roster-table__actions">
+                    <div>
+                      <button className="roster-icon-button" type="button" onClick={() => onEdit(player)} aria-label={`Editar ${player.nick}`}>
+                        <Pencil size={16} aria-hidden="true" />
+                      </button>
+                      <button className="roster-icon-button roster-icon-button--danger" type="button" onClick={() => setRemoveId(player.id)} aria-label={`Remover ${player.nick}`}>
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <RosterEmpty icon={Users} title="Nenhum jogador cadastrado" description={canEdit ? 'Cadastre a galera e marque quem vai ser capitão.' : 'Aguardando o cadastro dos participantes.'} />
+      )}
+      {selectedForRemoval && canEdit && <RemoveDialog player={selectedForRemoval} onClose={() => setRemoveId(null)} onRemove={onRemove} />}
+      {selectedProfile?.riotId && <ProfileDialog key={selectedProfile.id + ':' + selectedProfile.riotId} roomId={room.id} player={selectedProfile} sessionToken={sessionToken} onClose={() => setProfileId(null)} />}
+    </section>
+  );
+}
+
+function TeamCard({ team, playerById }) {
+  const captain = playerById.get(team.captainId);
+  if (!captain) return null;
+
+  const picks = team.players.map((pick) => ({ player: playerById.get(pick.playerId), price: pick.price }))
+    .filter((pick) => pick.player && pick.player.id !== captain.id);
+  const members = [{ player: captain }, ...picks];
+  const vacancies = Math.max(0, teamSize - members.length);
+
+  return (
+    <article className="roster-panel roster-team">
+      <header className="roster-team__heading">
+        <div className="roster-team__name">
+          <h2>Time {captain.nick}</h2>
+          <span>{members.length} de {teamSize} jogadores</span>
+        </div>
+        <div className="roster-team__balance" aria-label={`${team.balance} moedas disponíveis`}>
+          <Coins size={18} aria-hidden="true" /> <strong>{team.balance}</strong>
+        </div>
+      </header>
+      <ul className="roster-team__members">
+        {members.map(({ player, price }) => (
+          <li key={player.id}>
+            <div className="roster-person">
+              <Avatar player={player} />
+              <div className="roster-person__name">
+                <strong>{player.nick}</strong>
+                {player.id === captain.id && <CaptainBadge />}
+              </div>
+            </div>
+            <LaneBadge lane={player.lane} fill={player.fill} />
+            {price !== undefined && <span className="roster-team__price"><Coins size={14} aria-hidden="true" /><span aria-label={`${price} moedas`}>{price}</span></span>}
+          </li>
+        ))}
+        {Array.from({ length: vacancies }, (_, index) => (
+          <li className="roster-team__vacancy" key={index}>
+            <span className="roster-team__vacancy-icon"><Users size={16} aria-hidden="true" /></span> Vaga livre
+          </li>
+        ))}
+      </ul>
+    </article>
+  );
+}
+
+export function TeamsView({ room }) {
+  if (room.teams.length === 0) {
+    return (
+      <section className="roster-panel" aria-label="Times">
+        <RosterEmpty icon={Swords} title="Nenhum time formado" description="Os times aparecem assim que os capitães forem definidos." />
+      </section>
+    );
+  }
+
+  const playerById = new Map(room.players.map((player) => [player.id, player]));
+  return (
+    <section className="roster-teams" aria-label="Composição dos times">
+      {room.teams.map((team) => <TeamCard key={team.captainId} team={team} playerById={playerById} />)}
+    </section>
+  );
+}
+
+async function resizePhoto(file) {
+  const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
+  if (!validTypes.includes(file.type)) throw new Error('Selecione uma foto em PNG, JPG ou WebP.');
+  if (file.size > 10 * 1024 * 1024) throw new Error('Selecione uma foto de até 10 MB.');
+
+  const image = await createImageBitmap(file).catch(() => { throw new Error('Não foi possível abrir essa foto.'); });
+  try {
+    const crop = Math.min(image.width, image.height);
+    const size = Math.min(crop, 240);
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#242731';
+    context.fillRect(0, 0, size, size);
+    context.drawImage(image, (image.width - crop) / 2, (image.height - crop) / 2, crop, crop, 0, 0, size, size);
+    return canvas.toDataURL('image/jpeg', 0.86);
+  } finally {
+    image.close();
+  }
+}
+
+function PlayerForm({ existing, roomId, token, sessionToken, onClose, onSave }) {
+  const [nick, setNick] = useState(existing?.nick ?? '');
+  const [riotId, setRiotId] = useState(existing?.riotId ?? '');
+  const [photo, setPhoto] = useState(existing?.photo ?? '');
+  const [lane, setLane] = useState(existing?.lane ?? '');
+  const [fill, setFill] = useState(Boolean(existing?.fill));
+  const [captain, setCaptain] = useState(Boolean(existing?.captain));
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const uploadInput = useRef(null);
+  const riotHelp = useId();
+
+  async function importProfile() {
+    const value = riotId.trim();
+    if (!/^[^#]+#[^#]+$/.test(value)) {
+      setNotice('');
+      setError('Digite o Riot ID com a tag, como Nome#BR1.');
+      return;
+    }
+
+    setError('');
+    setNotice('');
+    setBusy('profile');
+
+    try {
+      const query = new URLSearchParams({ riotId: value, room: roomId });
+      const headers = {};
+      if (token) headers.Authorization = 'Bearer ' + token;
+      if (sessionToken) headers['X-Resenha-Session'] = sessionToken;
+      const response = await fetch(`/api/riot/profile?${query}`, { headers });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result) throw new Error(result?.error || 'Não foi possível consultar o perfil da Riot.');
+      setRiotId(result.riotId);
+      setPhoto(result.photo);
+      setNick((current) => current.trim() ? current : result.riotId.split('#')[0]);
+      setNotice('Ícone do perfil importado.');
+    } catch (reason) {
+      setError(reason.message || 'Não foi possível consultar o perfil da Riot.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function uploadPhoto(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setError('');
+    setNotice('');
+    setBusy('upload');
+
+    try {
+      setPhoto(await resizePhoto(file));
+      setNotice('Foto pronta para salvar.');
+    } catch (reason) {
+      setError(reason.message);
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    if (!nick.trim()) {
+      setError('Informe o nick do jogador.');
+      return;
+    }
+
+    setError('');
+    setBusy('save');
+    try {
+      await onSave({
+        id: existing?.id,
+        nick: nick.trim(),
+        riotId: riotId.trim(),
+        photo,
+        lane,
+        fill: fill || lane === 'fill',
+        captain,
+      });
+    } catch (reason) {
+      setError(reason.message || 'Não foi possível salvar o jogador.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  return (
+    <DialogFrame title={existing ? 'Editar jogador' : 'Cadastrar jogador'} onClose={onClose} locked={busy === 'save'}>
+      <form className="roster-form" onSubmit={submit}>
+        <div className="roster-form__photo">
+          <Avatar player={{ nick, photo }} />
+          <div>
+            <label className="roster-form__label" htmlFor={riotHelp + '-photo'}>Foto do jogador</label>
+            <div className="roster-form__photo-actions">
+              <input id={riotHelp + '-photo'} hidden ref={uploadInput} type="file" accept="image/png,image/jpeg,image/webp" onChange={uploadPhoto} />
+              <button className="roster-button" type="button" onClick={() => uploadInput.current.click()} disabled={Boolean(busy)}>
+                {busy === 'upload' ? <LoaderCircle className="roster-spinner" size={17} aria-hidden="true" /> : <ImagePlus size={17} aria-hidden="true" />} Enviar foto
+              </button>
+              {photo && (
+                <button className="roster-icon-button roster-icon-button--danger" type="button" onClick={() => { setPhoto(''); setNotice(''); }} disabled={Boolean(busy)} aria-label="Remover foto">
+                  <Trash2 size={16} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+        <label className="roster-form__field">
+          <span className="roster-form__label">Nick</span>
+          <input name="nick" value={nick} onChange={(event) => setNick(event.target.value)} placeholder="Nick do jogador" maxLength={32} required data-dialog-focus disabled={busy === 'save'} />
+        </label>
+        <div className="roster-form__field">
+          <label className="roster-form__label" htmlFor={riotHelp + '-id'}>Riot ID <span>Opcional</span></label>
+          <div className="roster-form__riot">
+            <input id={riotHelp + '-id'} name="riotId" value={riotId} onChange={(event) => setRiotId(event.target.value)} placeholder="Nome#BR1" maxLength={50} aria-describedby={riotHelp} disabled={busy === 'save' || busy === 'profile'} />
+            <button className="roster-button" type="button" onClick={importProfile} disabled={Boolean(busy)}>
+              {busy === 'profile' ? <LoaderCircle className="roster-spinner" size={16} aria-hidden="true" /> : <Search size={16} aria-hidden="true" />}
+              {busy === 'profile' ? 'Buscando…' : 'Buscar ícone'}
+            </button>
+          </div>
+          <p id={riotHelp} className="roster-form__help">Importe o ícone oficial de um perfil no servidor BR.</p>
+        </div>
+        <label className="roster-form__field">
+          <span className="roster-form__label">Lane principal</span>
+          <select name="lane" value={lane} onChange={(event) => setLane(event.target.value)} required disabled={busy === 'save'}>
+            <option value="" disabled>Selecione uma lane</option>
+            {Object.entries(lanes).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <div className="roster-form__options">
+          <label className="roster-form__option">
+            <input type="checkbox" name="fill" checked={fill || lane === 'fill'} onChange={(event) => setFill(event.target.checked)} disabled={busy === 'save' || lane === 'fill'} />
+            <span><strong>Aceita Fill</strong><small>Joga em outras lanes</small></span>
+          </label>
+          <label className="roster-form__option">
+            <input type="checkbox" name="captain" checked={captain} onChange={(event) => setCaptain(event.target.checked)} disabled={busy === 'save'} />
+            <span><strong>Capitão</strong><small>Começa com 25 moedas</small></span>
+          </label>
+        </div>
+        {error && <p className="roster-form__error" role="alert">{error}</p>}
+        {!error && notice && <p className="roster-form__notice" role="status"><Check size={17} aria-hidden="true" /> {notice}</p>}
+        <div className="roster-dialog__actions">
+          <button className="roster-button" type="button" onClick={onClose} disabled={busy === 'save'}>Cancelar</button>
+          <button className="roster-button roster-button--primary" type="submit" disabled={Boolean(busy)}>
+            {busy === 'save' ? 'Salvando…' : existing ? 'Salvar alterações' : 'Cadastrar jogador'}
+          </button>
+        </div>
+      </form>
+    </DialogFrame>
+  );
+}
+
+export function PlayerDialog({ open, existing, roomId, token, sessionToken, onClose, onSave }) {
+  if (!open) return null;
+
+  return <PlayerForm key={existing?.id ?? 'new'} existing={existing} roomId={roomId} token={token} sessionToken={sessionToken} onClose={onClose} onSave={onSave} />;
+}

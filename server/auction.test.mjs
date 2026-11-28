@@ -1,0 +1,361 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { createAppServer } from './index.mjs';
+import { createRiotLookup } from './riot.mjs';
+
+const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2ioAAAAASUVORK5CYII=';
+
+async function startServer(dataDirectory, lookupRiot, clock) {
+  const server = createAppServer({ dataDirectory, lookupRiot, clock });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  return {
+    baseUrl,
+    close: () => new Promise((done) => server.close(done)),
+  };
+}
+
+async function request(baseUrl, path, { token, body, headers } = {}) {
+  const options = { headers: new Headers(headers) };
+  if (token) options.headers.set('Authorization', `Bearer ${token}`);
+  if (body !== undefined) {
+    options.method = 'POST';
+    options.headers.set('Content-Type', 'application/json');
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(baseUrl + path, options);
+  return {
+    status: response.status,
+    headers: response.headers,
+    data: response.status === 304 ? null : await response.json(),
+  };
+}
+
+function fakeClock() {
+  let time = 1_800_000_000_000;
+  const timers = new Set();
+  return {
+    now: () => time,
+    setTimeout(callback, delay) {
+      const timer = { callback, due: time + delay };
+      timers.add(timer);
+      return timer;
+    },
+    clearTimeout(timer) {
+      timers.delete(timer);
+    },
+    jumpTo(target) {
+      time = target;
+    },
+    advanceTo(target) {
+      while (true) {
+        const next = [...timers].sort((a, b) => a.due - b.due)[0];
+        if (!next || next.due > target) break;
+        time = Math.max(time, next.due);
+        timers.delete(next);
+        next.callback();
+      }
+      time = target;
+    },
+  };
+}
+
+function turnAction(room, type, extra = {}) {
+  return {
+    type,
+    captainId: room.turnCaptainId,
+    playerId: room.currentId,
+    turnVersion: room.turnVersion,
+    ...extra,
+  };
+}
+
+test('resets only for accepted bids, rejects stale turns, and advances with no viewers', async (testContext) => {
+  const directory = await mkdtemp(join(tmpdir(), 'resenha-draft-'));
+  const clock = fakeClock();
+  const app = await startServer(directory, createRiotLookup(), clock);
+  testContext.after(async () => {
+    await app.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  const { status, data } = await request(app.baseUrl, '/api/rooms', { body: { demo: true } });
+  assert.equal(status, 201);
+  const roomPath = `/api/rooms/${data.roomId}`;
+  const roomRequest = (options) => request(app.baseUrl, roomPath, options);
+  const action = (body, token = data.token) => request(app.baseUrl, `${roomPath}/actions`, { token, body });
+
+  const setup = await roomRequest({ token: data.token });
+  const { room, invites } = setup.data;
+  const [first, second] = room.teams.map(({ captainId }) => captainId);
+  const captainTokens = [invites.captains[first], invites.captains[second]];
+  assert.equal(room.demo, true);
+  assert.equal(room.players.length, 10);
+  assert.deepEqual(room.teams.map((team) => team.balance), [25, 25]);
+  assert.equal((await roomRequest()).data.invites, undefined);
+  assert.equal((await roomRequest({ token: captainTokens[0] })).data.viewer.captainId, first);
+  assert.equal((await action({ type: 'start' }, captainTokens[0])).status, 403);
+  assert.equal((await roomRequest({
+    token: data.token, headers: { 'If-None-Match': setup.headers.get('etag') },
+  })).headers.get('x-server-time'), String(clock.now()));
+
+  const { data: opening } = await action({ type: 'start' });
+  const order = [opening.room.currentId, ...opening.room.queue];
+  assert.deepEqual(new Set(order), new Set(room.players.filter((player) => !player.captain).map(({ id }) => id)));
+  assert.equal(opening.serverTime, clock.now());
+  assert.equal(opening.room.deadlineAt, clock.now() + 10_000);
+  assert.equal(opening.room.turnCaptainId, first);
+  assert.equal((await action(turnAction(opening.room, 'bid', { captainId: second, amount: 1 }), captainTokens[0])).status, 403);
+  assert.equal((await action(turnAction(opening.room, 'bid', { captainId: second, amount: 1 }))).status, 409);
+  assert.equal((await action(turnAction(opening.room, 'bid', { amount: 23 }), captainTokens[0])).status, 409);
+  assert.equal((await request(app.baseUrl, `${roomPath}/actions`, {
+    body: turnAction(opening.room, 'passTurn'),
+  })).status, 403);
+  assert.equal((await roomRequest()).data.room.deadlineAt, opening.room.deadlineAt);
+
+  clock.advanceTo(opening.room.deadlineAt - 1000);
+  const firstBid = turnAction(opening.room, 'bid', { amount: 4 });
+  const sameAmount = await Promise.all([
+    action(firstBid, captainTokens[0]),
+    action(firstBid, captainTokens[0]),
+  ]);
+  assert.deepEqual(sameAmount.map((response) => response.status).sort(), [200, 409]);
+  const bidRoom = sameAmount.find((response) => response.status === 200).data.room;
+  assert.deepEqual(bidRoom.bid, { captainId: first, amount: 4 });
+  assert.equal(bidRoom.deadlineAt, clock.now() + 10_000);
+  assert.equal(bidRoom.turnCaptainId, second);
+  assert.equal((await action({ type: 'award', playerId: order[0] })).status, 409);
+  assert.equal((await action({ type: 'pass', playerId: order[0] })).status, 409);
+  assert.equal((await action(turnAction(bidRoom, 'passTurn'), captainTokens[0])).status, 403);
+
+  clock.advanceTo(bidRoom.deadlineAt - 500);
+  const { data: passed } = await action(turnAction(bidRoom, 'passTurn'), captainTokens[1]);
+  assert.equal(passed.room.turnCaptainId, null);
+  assert.equal(passed.room.deadlineAt, bidRoom.deadlineAt);
+
+  clock.advanceTo(bidRoom.deadlineAt);
+  const { room: awarded } = JSON.parse(await readFile(join(directory, data.roomId + '.json'), 'utf8'));
+  assert.equal(awarded.teams[0].balance, 21);
+  assert.equal(awarded.currentId, order[1]);
+  assert.equal(awarded.turnCaptainId, first);
+  assert.equal(awarded.deadlineAt, clock.now() + 10_000);
+  assert.deepEqual(awarded.history, [{ playerId: order[0], captainId: first, amount: 4 }]);
+
+  clock.advanceTo(awarded.deadlineAt + (order.length - 2) * 10_000);
+  const finished = await roomRequest();
+  assert.equal(finished.data.room.status, 'complete');
+  assert.equal(finished.data.room.deadlineAt, null);
+  assert.equal(finished.data.room.turnCaptainId, null);
+  assert.deepEqual(finished.data.room.history.map(({ playerId: id }) => id), order);
+  assert.ok(finished.data.room.history.slice(1).every((entry) => entry.captainId === null && entry.amount === 0));
+});
+
+test('bounces between captains, reopens passed teams after a bid, and rejects deadline races', async (testContext) => {
+  const directory = await mkdtemp(join(tmpdir(), 'resenha-draft-'));
+  const clock = fakeClock();
+  const app = await startServer(directory, createRiotLookup(), clock);
+  testContext.after(async () => {
+    await app.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  const { data } = await request(app.baseUrl, '/api/rooms', { body: {} });
+  const roomPath = `/api/rooms/${data.roomId}`;
+  const action = (body) => request(app.baseUrl, `${roomPath}/actions`, { token: data.token, body });
+  for (const nick of ['A', 'B', 'C', 'Jogador 1', 'Jogador 2']) {
+    const player = { nick, lane: 'mid', captain: nick.length === 1 };
+    assert.equal((await action({ type: 'upsertPlayer', player })).status, 200);
+  }
+  let { data: { room } } = await action({ type: 'start' });
+  const [a, b, c] = room.teams.map((team) => team.captainId);
+
+  async function move(type, amount, expected, direction) {
+    const result = await action(turnAction(room, type, amount === undefined ? {} : { amount }));
+    assert.equal(result.status, 200);
+    room = result.data.room;
+    assert.equal(room.turnCaptainId, expected);
+    assert.equal(room.turnDirection, direction);
+  }
+
+  assert.equal(room.turnCaptainId, a);
+  const startDeadline = room.deadlineAt;
+  await move('bid', 1, b, 1);
+  await move('passTurn', undefined, c, -1);
+  assert.equal(room.deadlineAt, startDeadline);
+  await move('bid', 2, b, -1);
+  await move('bid', 3, a, 1);
+  await move('passTurn', undefined, c, -1);
+  await move('passTurn', undefined, null, -1);
+  assert.equal(room.deadlineAt, startDeadline);
+
+  clock.advanceTo(startDeadline);
+  room = (await request(app.baseUrl, roomPath)).data.room;
+  assert.equal(room.turnCaptainId, b);
+  assert.equal(room.turnDirection, -1);
+  assert.equal(room.history[0].captainId, b);
+
+  const late = turnAction(room, 'bid', { amount: 1 });
+  clock.jumpTo(room.deadlineAt);
+  const lateRequests = await Promise.all([action(late), action(late)]);
+  assert.deepEqual(lateRequests.map((entry) => entry.status), [409, 409]);
+  clock.advanceTo(clock.now());
+  const finished = (await request(app.baseUrl, roomPath)).data.room;
+  assert.equal(finished.status, 'complete');
+  assert.equal(finished.history.length, 2);
+  assert.equal(finished.history[1].captainId, null);
+});
+
+test('skips teams that cannot match the next bid or have no slots', async (testContext) => {
+  const directory = await mkdtemp(join(tmpdir(), 'resenha-draft-'));
+  const clock = fakeClock();
+  const app = await startServer(directory, createRiotLookup(), clock);
+  testContext.after(async () => {
+    await app.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  const { data } = await request(app.baseUrl, '/api/rooms', { body: { demo: true } });
+  const roomPath = `/api/rooms/${data.roomId}`;
+  const action = (body) => request(app.baseUrl, `${roomPath}/actions`, { token: data.token, body });
+  let room = (await action({ type: 'start' })).data.room;
+  const [first, second] = room.teams.map((team) => team.captainId);
+
+  room = (await action(turnAction(room, 'bid', { amount: 22 }))).data.room;
+  assert.equal(room.turnCaptainId, null);
+  clock.advanceTo(room.deadlineAt);
+  room = (await request(app.baseUrl, roomPath)).data.room;
+  assert.equal(room.turnCaptainId, second);
+
+  for (let pick = 0; pick < 3; pick += 1) {
+    if (room.turnCaptainId === second) room = (await action(turnAction(room, 'passTurn'))).data.room;
+    assert.equal(room.turnCaptainId, first);
+    room = (await action(turnAction(room, 'bid', { amount: 1 }))).data.room;
+    assert.equal(room.turnCaptainId, second);
+    room = (await action(turnAction(room, 'passTurn'))).data.room;
+    clock.advanceTo(room.deadlineAt);
+    room = (await request(app.baseUrl, roomPath)).data.room;
+  }
+
+  assert.equal(room.teams[0].players.length, 4);
+  assert.equal(room.teams[0].balance, 0);
+  assert.equal(room.turnCaptainId, second);
+});
+
+test('recovers live deadlines and migrates a legacy lot on startup', async (testContext) => {
+  const directory = await mkdtemp(join(tmpdir(), 'resenha-draft-'));
+  const clock = fakeClock();
+  let app = await startServer(directory, createRiotLookup(), clock);
+  testContext.after(async () => {
+    await app.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  const { data } = await request(app.baseUrl, '/api/rooms', { body: { demo: true } });
+  const roomPath = `/api/rooms/${data.roomId}`;
+  const roomFile = join(directory, data.roomId + '.json');
+  const action = (body) => request(app.baseUrl, `${roomPath}/actions`, { token: data.token, body });
+  const opening = (await action({ type: 'start' })).data.room;
+  const firstBid = (await action(turnAction(opening, 'bid', { amount: 8 }))).data.room;
+  await app.close();
+  clock.jumpTo(firstBid.deadlineAt - 250);
+  app = await startServer(directory, createRiotLookup(), clock);
+  assert.deepEqual((await request(app.baseUrl, roomPath)).data.room, firstBid);
+
+  await app.close();
+  const record = JSON.parse(await readFile(roomFile, 'utf8'));
+  delete record.turn;
+  for (const key of ['deadlineAt', 'turnCaptainId', 'turnVersion', 'turnDirection']) delete record.room[key];
+  await writeFile(roomFile, JSON.stringify(record));
+  clock.jumpTo(firstBid.deadlineAt + 5000);
+  app = await startServer(directory, createRiotLookup(), clock);
+  const migrated = JSON.parse(await readFile(roomFile, 'utf8')).room;
+  assert.equal(migrated.currentId, firstBid.currentId);
+  assert.deepEqual(migrated.bid, firstBid.bid);
+  assert.equal(migrated.turnCaptainId, firstBid.turnCaptainId);
+  assert.equal(migrated.deadlineAt, clock.now() + 10_000);
+
+  await app.close();
+  clock.jumpTo(migrated.deadlineAt + 15_000);
+  app = await startServer(directory, createRiotLookup(), clock);
+  const restored = JSON.parse(await readFile(roomFile, 'utf8')).room;
+  assert.deepEqual(restored.history, [{ playerId: opening.currentId, captainId: opening.turnCaptainId, amount: 8 }]);
+  assert.equal(restored.currentId, opening.queue[0]);
+  assert.equal(restored.deadlineAt, clock.now() + 10_000);
+});
+
+test('imports a BR profile icon without a Riot key and stores uploaded photos separately', async (testContext) => {
+  const directory = await mkdtemp(join(tmpdir(), 'resenha-draft-'));
+  const app = await startServer(directory, createRiotLookup({
+    lookupOpgg: async (riotId) => {
+      assert.equal(riotId, 'amigo#br1');
+      return { riotId: 'Amigo#BR1', profileIconId: 42, level: 81 };
+    },
+    fetcher: async (url, options) => {
+      assert.equal(url, 'https://ddragon.leagueoflegends.com/realms/br.json');
+      assert.equal(options.headers, undefined);
+      return Response.json({ n: { profileicon: '16.23.1' } });
+    },
+  }));
+  testContext.after(async () => {
+    await app.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  const { data } = await request(app.baseUrl, '/api/rooms', { body: { name: 'Resenha' } });
+  const { roomId, token } = data;
+  const findRiot = '/api/riot/profile?' + new URLSearchParams({ room: roomId, riotId: 'amigo #br1' });
+  assert.equal((await request(app.baseUrl, findRiot)).status, 403);
+  const imported = await request(app.baseUrl, findRiot, { token });
+  assert.equal(imported.status, 200);
+  assert.deepEqual(imported.data, {
+    riotId: 'Amigo#BR1',
+    photo: 'https://ddragon.leagueoflegends.com/cdn/16.23.1/img/profileicon/42.png',
+    level: 81,
+  });
+
+  const player = {
+    nick: 'Amigo', riotId: 'Amigo#BR1', lane: 'fill', photo: `data:image/png;base64,${PIXEL}`,
+  };
+  const action = (body) => request(app.baseUrl, `/api/rooms/${roomId}/actions`, { token, body });
+  const saved = await action({ type: 'upsertPlayer', player });
+  assert.equal(saved.status, 200);
+  const [registered] = saved.data.room.players;
+  assert.equal(registered.fill, true);
+  assert.equal((await action({ type: 'upsertPlayer', player })).status, 409);
+  assert.equal((await action({ type: 'upsertPlayer', player: { ...registered, captain: true } })).status, 200);
+
+  const media = await fetch(app.baseUrl + registered.photo);
+  assert.equal(media.headers.get('content-type'), 'image/png');
+  assert.deepEqual(Buffer.from(await media.arrayBuffer()), Buffer.from(PIXEL, 'base64'));
+});
+
+test('resolves a Riot ID through Americas, BR1 and Data Dragon', async () => {
+  const calls = [];
+  const lookupRiot = createRiotLookup({
+    apiKey: 'test',
+    fetcher: async (url, options) => {
+      calls.push([url, options.headers?.['X-Riot-Token']]);
+      if (url.includes('account/v1')) return Response.json({ puuid: 'player-puuid', gameName: 'Amigo do Mid', tagLine: 'BR1' });
+      if (url.includes('summoner/v4')) return Response.json({ profileIconId: 42, summonerLevel: 81 });
+      return Response.json({ n: { profileicon: '16.23.1' } });
+    },
+  });
+
+  const profile = await lookupRiot('amigo do mid#br1');
+  assert.deepEqual(calls, [
+    ['https://americas.api.riotgames.com/riot/account/v1/accounts/by-riot-id/amigo%20do%20mid/br1', 'test'],
+    ['https://br1.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/player-puuid', 'test'],
+    ['https://ddragon.leagueoflegends.com/realms/br.json', undefined],
+  ]);
+  assert.deepEqual(profile, {
+    riotId: 'Amigo do Mid#BR1', photo: 'https://ddragon.leagueoflegends.com/cdn/16.23.1/img/profileicon/42.png', level: 81,
+  });
+  assert.equal(await lookupRiot('Amigo do Mid#BR1'), profile);
+  assert.equal(calls.length, 3);
+});
