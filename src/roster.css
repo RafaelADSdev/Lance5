@@ -353,6 +353,17 @@
 .roster-team__members .roster-captain { min-height: 19px; padding: 1px 4px; line-height: 1; }
 .roster-team__members .roster-team__vacancy { display: flex; color: var(--quiet); font-size: .76rem; }
 
+.roster-team__actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 10px 16px;
+  border-top: 1px solid var(--roster-line);
+}
+
+.roster-team__actions .roster-button { min-height: 44px; }
+.roster-team__actions p { color: var(--roster-muted); font-size: .76rem; }
+
 .roster-team__vacancy-icon {
   display: grid;
   width: 32px;
@@ -554,6 +565,7 @@
   .roster-team__name h2 { font-size: 1.38rem; }
   .roster-team__meter { padding-inline: 10px; }
   .roster-team__members > li { padding-inline: 10px; }
+  .roster-team__actions { padding-inline: 10px; }
   .roster-team__members .roster-person__name > strong { white-space: normal; overflow-wrap: anywhere; }
   .roster-table th, .roster-table td { padding-inline: 6px; }
   .roster-table:has(.roster-table__actions) th:first-child { width: auto; }

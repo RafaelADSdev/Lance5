@@ -258,6 +258,11 @@ function TeamCard({ team, playerById, onEdit }) {
   const members = [{ player: captain }, ...picks];
   const vacancies = Math.max(0, teamSize - members.length);
   const name = teamName(team, captain);
+  const full = members.length === teamSize;
+  const riotIds = members.map(({ player }) => player.riotId?.trim() ?? '');
+  const search = full && riotIds.every((id) => /^[^#,]+#[^#,\s]+$/u.test(id))
+    ? new URLSearchParams({ summoners: riotIds.join(',') })
+    : null;
 
   return (
     <article className="roster-panel roster-team">
@@ -299,6 +304,16 @@ function TeamCard({ team, playerById, onEdit }) {
           </li>
         ))}
       </ul>
+      {full && (
+        <footer className="roster-team__actions">
+          {search ? (
+            <a className="roster-button" href={`https://op.gg/pt/lol/multisearch/br?${search}`} target="_blank" rel="noopener noreferrer"
+              aria-label={`Ver time no OP.GG · ${name} (abre em nova aba)`}>
+              Ver time no OP.GG <ExternalLink size={15} aria-hidden="true" />
+            </a>
+          ) : <p>Todos os jogadores precisam de um Riot ID válido para abrir a Multi-Busca.</p>}
+        </footer>
+      )}
     </article>
   );
 }
