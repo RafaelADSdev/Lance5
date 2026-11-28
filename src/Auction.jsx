@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity, ArrowDownRight, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Clock3, Coins, Crown, Gavel,
   Link2, Play, Radio, SkipForward, Trophy, Users, UserRoundPlus,
@@ -130,48 +130,37 @@ function TurnBoard({ room, find }) {
 }
 
 function BidControls({ room, captain, team, remaining, myTurn, busy, onBid, onPass }) {
-  const [amount, setAmount] = useState('');
-  const limitId = useId();
   const current = room.bid?.amount ?? 0;
-  const minimum = current + 1;
   const maximum = bidCeiling(team);
   const disabled = busy || remaining <= 0;
 
-  function submit(event) {
-    event.preventDefault();
-    const next = amount === '' ? minimum : Number(amount);
-    if (Number.isInteger(next) && next >= minimum && next <= maximum) onBid(next);
-  }
-
   return (
-    <form className="draft-bids" onSubmit={submit}>
+    <div className="draft-bids">
       <div className="draft-bids__heading">
         <p aria-live="polite">{remaining <= 0 ? 'Encerrando o lote…' : myTurn ? 'Sua vez de dar lance' : 'Vez de ' + captain?.nick}</p>
         <span><Coins size={15} aria-hidden="true" /> Saldo: {coins(team.balance)}</span>
       </div>
-      <div className="draft-bids__quick" role="group" aria-label="Lances rápidos" aria-describedby={limitId}>
-        {bidIncrements.map((step) => {
-          const next = current + step;
-          return (
-            <button key={step} className="draft-bids__quick-button" type="button" onClick={() => onBid(next)}
-              disabled={disabled || next > maximum} aria-label={'+' + step + ': ofertar ' + coins(next)}>
-              <strong>+{step}</strong><small>{coins(next)}</small>
-            </button>
-          );
-        })}
-        <button className="draft-bids__quick-button draft-bids__quick-button--max" type="button"
-          disabled={disabled} onClick={() => onBid(maximum)} aria-label={'Máximo: ofertar ' + coins(maximum)}>
-          <strong>Máximo</strong><small>{coins(maximum)}</small>
+      <div className="draft-bids__actions">
+        <div className="draft-bids__quick" role="group" aria-label="Lances rápidos">
+          {bidIncrements.map((step) => {
+            const next = current + step;
+            return (
+              <button key={step} className="draft-bids__quick-button" type="button" onClick={() => onBid(next)}
+                disabled={disabled || next > maximum} aria-label={'+' + step + ': ofertar ' + coins(next)}>
+                <strong>+{step}</strong><small>{coins(next)}</small>
+              </button>
+            );
+          })}
+          <button className="draft-bids__quick-button draft-bids__quick-button--max" type="button"
+            disabled={disabled} onClick={() => onBid(maximum)} aria-label={'Máximo: ofertar ' + coins(maximum)}>
+            <strong>Máximo</strong><small>{coins(maximum)}</small>
+          </button>
+        </div>
+        <button className="button secondary" type="button" disabled={disabled} onClick={onPass}>
+          <SkipForward size={17} aria-hidden="true" /> Passar a vez
         </button>
       </div>
-      <div className="draft-bids__custom">
-        <label>Lance em moedas<input type="number" min={minimum} max={maximum} step="1" value={amount}
-          placeholder={String(minimum)} disabled={disabled} aria-describedby={limitId} onChange={(event) => setAmount(event.target.value)} /></label>
-        <button className="button primary" type="submit" disabled={disabled}><Gavel size={17} aria-hidden="true" /> Dar lance</button>
-        <button className="button secondary" type="button" disabled={disabled} onClick={onPass}><SkipForward size={17} aria-hidden="true" /> Passar a vez</button>
-      </div>
-      <p id={limitId} className="draft-bids__limit">Lance de {minimum} a {maximum} moedas</p>
-    </form>
+    </div>
   );
 }
 
@@ -226,7 +215,7 @@ function Lot({ room, clockOffset, player, find, viewer, onAction, onProfile, bus
         </div>
       </div>
       {canAct ? (
-        <BidControls key={room.turnVersion} room={room} captain={captain} team={currentTeam} remaining={remaining}
+        <BidControls room={room} captain={captain} team={currentTeam} remaining={remaining}
           myTurn={myTurn} busy={busy} onBid={(next) => actOnTurn('bid', next)} onPass={() => actOnTurn('passTurn')} />
       ) : (
         <p className="draft-stage__waiting" aria-live="polite">{statusMessage}</p>

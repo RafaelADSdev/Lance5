@@ -249,6 +249,12 @@
 
 .draft-bids__heading svg { color: var(--stage-gold); }
 
+.draft-bids__actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
 .draft-bids__quick {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.27fr);
@@ -293,47 +299,6 @@
 .draft-bids__quick-button--max {
   background: #342a1c;
   border-color: #82673f;
-}
-
-.draft-bids__custom {
-  display: grid;
-  grid-template-columns: minmax(128px, 1fr) auto auto;
-  align-items: end;
-  gap: 7px;
-}
-
-.draft-bids__custom label {
-  min-width: 0;
-  display: grid;
-  gap: 4px;
-  color: var(--stage-muted);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.draft-bids__custom input {
-  width: 100%;
-  min-width: 0;
-  min-height: 37px;
-  padding: 5px 9px;
-  border: 1px solid #3b4a60;
-  border-radius: 4px;
-  background: var(--stage-deep);
-  color: var(--stage-ink);
-}
-
-.draft-bids__custom input::placeholder { color: #a7b6c7; opacity: 1; }
-
-.draft-bids__custom .button { min-height: 37px; white-space: nowrap; }
-.draft-bids__custom .primary { color: #20170b; background: var(--stage-gold); }
-.draft-bids__custom .primary:hover:not(:disabled) { background: #f2cb80; }
-.draft-bids__custom .secondary { border-color: #445166; background: #182436; color: var(--stage-ink); }
-
-.draft-bids__limit {
-  margin: 0;
-  color: var(--stage-muted);
-  font-size: 11px;
-  font-weight: 650;
 }
 
 .draft-stage__waiting {
@@ -564,6 +529,7 @@
 
 @media (max-width: 605px) {
   .arena--live > .arena-side { grid-template-columns: minmax(0, 1fr); }
+  .draft-bids__actions { grid-template-columns: minmax(0, 1fr); }
   .draft-stage__showcase { grid-template-columns: minmax(0, 1fr); }
   .draft-stage__player { grid-template-columns: minmax(100px, 34%) minmax(0, 1fr); }
   .draft-stage__status { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
@@ -583,9 +549,6 @@
   .draft-bids__quick-button { min-height: 46px; }
   .draft-bids__quick-button strong { font-size: 18px; }
   .draft-bids__quick-button small { font-size: 9px; }
-  .draft-bids__custom { grid-template-columns: minmax(90px, 1fr) auto auto; gap: 4px; }
-  .draft-bids__custom .button { gap: 4px; padding-inline: 6px; font-size: 11px; }
-  .draft-bids__custom .button svg { width: 13px; height: 13px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
