@@ -1,5 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowDownWideNarrow, BarChart3, ChevronDown, Clock3, Crown, Shield, Swords, Target, Users } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDownWideNarrow, BarChart3, Check, ChevronDown, Clock3, Shield, Swords, Target, Users } from 'lucide-react';
 import './opgg-champions.css';
 
 const matchupLimit = 5;
@@ -25,14 +25,14 @@ const baseFields = [
   ['Abates', 'kills'], ['Mortes', 'deaths'], ['Assistências', 'assists'], ['Farm', 'cs'],
   ['Farm na rota', 'laneCs'], ['Farm na selva', 'jungleCs'], ['Ouro', 'gold'],
   ['Dano a campeões', 'damage'], ['Dano recebido', 'damageTaken'], ['Cura', 'healing'], ['Pontuação de visão', 'vision'],
-  ['Sentinelas posicionadas', 'wards'], ['Sentinelas compradas', 'boughtWards'], ['OP Score médio', 'opScore'],
+  ['Sentinelas posicionadas', 'wards'], ['Sentinelas compradas', 'boughtWards'],
   ['MVP', 'mvp'], ['ACE', 'ace'], ['Double kills', 'doubleKills'], ['Triple kills', 'tripleKills'],
   ['Quadra kills', 'quadraKills'], ['Penta kills', 'pentaKills'],
 ];
 
 const advancedFields = [
   ['Distribuição de dano', 'damageShare'], ['Participação no dano', 'damageParticipation'], ['Participação nos abates', 'killParticipation'],
-  ['Vantagem na rota', 'laneLead'], ['Pontuação na rota', 'laneScore'], ['Partidas com pontuação de rota', 'laneScoreCount'], ['Posição no OP Score', 'opScoreRank'],
+  ['Vantagem na rota', 'laneLead'], ['Pontuação na rota', 'laneScore'], ['Partidas com pontuação de rota', 'laneScoreCount'],
   ['Sentinelas destruídas', 'wardsDestroyed'], ['Partidas com double kill', 'doubleKillGames'], ['Partidas com triple kill', 'tripleKillGames'],
   ['Partidas com quadra kill', 'quadraKillGames'], ['Partidas com penta kill', 'pentaKillGames'],
   ['Pontuação de controle', 'crowdControl'], ['Tempo de controle de grupo', 'crowdControlTime'], ['Abates após controle', 'takedownsAfterControl'],
@@ -51,7 +51,6 @@ const columns = [
   { key: 'kp', label: 'Participação nos abates', short: 'Part. abates' },
   { key: 'damagePerMinute', label: 'Dano a campeões por minuto', short: 'Dano/min' },
   { key: 'farmPerMinute', label: 'Farm por minuto', short: 'Farm/min' },
-  { key: 'opScore', label: 'OP Score' },
 ];
 
 const views = [
@@ -113,6 +112,104 @@ function compareBy(key) {
   return (a, b) => (has(b[key]) ? b[key] : -Infinity) - (has(a[key]) ? a[key] : -Infinity)
     || (b.games ?? 0) - (a.games ?? 0)
     || championName(a).localeCompare(championName(b), 'pt-BR');
+}
+
+function ChampionSort({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const control = useRef(null);
+  const trigger = useRef(null);
+  const menu = useRef(null);
+  const options = useRef([]);
+  const selected = columns.findIndex(({ key }) => key === value);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const position = () => {
+      const anchor = trigger.current.getBoundingClientRect();
+      const dialog = control.current.closest('dialog')?.getBoundingClientRect();
+      const above = anchor.top - Math.max(dialog?.top ?? 0, 0);
+      const below = Math.min(dialog?.bottom ?? window.innerHeight, window.innerHeight) - anchor.bottom;
+      const opensAbove = below < menu.current.scrollHeight + 8 && above > below;
+      menu.current.dataset.placement = opensAbove ? 'above' : 'below';
+      menu.current.style.setProperty('--sort-menu-height', Math.max(88, (opensAbove ? above : below) - 8) + 'px');
+    };
+    position();
+    window.addEventListener('resize', position);
+    return () => window.removeEventListener('resize', position);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    options.current[selected]?.focus();
+    const closeOutside = (event) => {
+      if (!control.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [open, selected]);
+
+  function close() {
+    trigger.current?.focus();
+    setOpen(false);
+  }
+
+  function navigate(event) {
+    if (event.key === 'Tab') {
+      close();
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+      return;
+    }
+
+    const length = columns.length;
+    const current = options.current.indexOf(event.target);
+    const next = {
+      ArrowDown: (current + 1) % length,
+      ArrowUp: (current + length - 1) % length,
+      Home: 0,
+      End: length - 1,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    options.current[next]?.focus();
+  }
+
+  return (
+    <div className="opgg-champions-sort" ref={control} onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
+      <button className="opgg-champions-sort__trigger" ref={trigger} type="button" aria-haspopup="menu"
+        aria-expanded={open} aria-controls={open ? menuId : undefined} onClick={() => setOpen((current) => !current)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}>
+        <ArrowDownWideNarrow size={16} aria-hidden="true" />
+        <span><small>Ordenar por</small><strong>{columns[selected].label}</strong></span>
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="opgg-champions-sort__menu" id={menuId} ref={menu} role="menu" aria-label="Ordenar campeões" onKeyDown={navigate}>
+          {columns.map(({ key, label }, index) => (
+            <button key={key} ref={(node) => { options.current[index] = node; }} type="button" role="menuitemradio"
+              aria-checked={key === value} tabIndex={-1} onClick={() => {
+                onChange(key);
+                close();
+              }}>
+              {label}{key === value && <Check size={15} aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function DisplayStats({ values, className = '' }) {
@@ -434,7 +531,6 @@ export function OpggChampions({ data, matches = [], endpoint, headers }) {
   ])), [recent, ranked]);
   const mostPlayed = [...ranked].sort(compareBy('games')).find(({ games }) => games > 0);
   const bestRate = [...ranked].sort(compareBy('winRate')).find(({ winRate, games }) => has(winRate) && games > 0);
-  const bestScore = [...ranked].sort(compareBy('opScore')).find(({ opScore }) => has(opScore));
   const latest = recent.find(({ player }) => (player?.champion || player?.championId) && ['win', 'loss'].includes(gameResult(player.result)));
   const recentChampion = latest ? currentChampion(latest.player) : undefined;
   const form = recentChampion ? recent.filter((match) => sameChampion(recentChampion, match.player)).slice(0, 5) : [];
@@ -455,11 +551,10 @@ export function OpggChampions({ data, matches = [], endpoint, headers }) {
           ['Taxa de vitória', has(summary.winRate) && percent(summary.winRate), summary.games > 0 ? rateClass(summary.winRate) : undefined],
         ]} />}
       </div>
-      {!!(mostPlayed || bestRate || bestScore || recentChampion) && (
+      {!!(mostPlayed || bestRate || recentChampion) && (
         <div className="opgg-champions-highlights">
           <Highlight icon={Clock3} caption="Mais jogado" champion={mostPlayed} value={number(mostPlayed?.games)} sampleLabel="Partidas na temporada" />
           <Highlight icon={Target} caption="Melhor taxa de vitória" champion={bestRate} value={percent(bestRate?.winRate)} tone={rateClass(bestRate?.winRate)} />
-          <Highlight icon={Crown} caption="Maior OP Score" champion={bestScore} value={number(bestScore?.opScore)} />
           <Highlight icon={Swords} caption="Forma recente" champion={recentChampion} value={number(formWins) + ' V / ' + number(formLosses) + ' D'}
             tone={outcomeClass(formWins - formLosses)} sample={formWins + formLosses} />
         </div>
@@ -468,13 +563,13 @@ export function OpggChampions({ data, matches = [], endpoint, headers }) {
         <div className="opgg-champions-views" role="group" aria-label="Análise de campeões">
           {views.map(([id, label]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{id === 'performance' ? <BarChart3 size={15} aria-hidden="true" /> : id === 'allies' ? <Users size={15} aria-hidden="true" /> : <Swords size={15} aria-hidden="true" />}{label}</button>)}
         </div>
-        {view === 'performance' && !!sorted.length && <label className="opgg-champions-sort"><ArrowDownWideNarrow size={15} aria-hidden="true" /><span>Ordenar por</span>
-          <select value={sort} onChange={(event) => setSort(event.target.value)}>{columns.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}</select>
-        </label>}
+        {view === 'performance' && !!sorted.length && <ChampionSort value={sort} onChange={setSort} />}
       </div>
       {view === 'performance' ? (
         sorted.length ? <div className="opgg-champions-table">
-          <div className="opgg-champions-grid opgg-champions-columns" aria-hidden="true"><span>Campeão</span>{columns.map(({key,label,short}) => <span key={key}>{short || label}</span>)}<span>Últimas 5</span></div>
+          <div className="opgg-champions-grid opgg-champions-columns" aria-hidden="true"><span>Campeão</span>{columns.map(({ key, label, short }) => (
+            <span key={key} data-sorted={sort === key || undefined}>{short || label}{sort === key && <ArrowDownWideNarrow size={12} />}</span>
+          ))}<span>Últimas 5</span></div>
           <ul className="opgg-champions-list" aria-label="Estatísticas por campeão">
             {sorted.map((champion) => <ChampionCard key={champion.id || champion.name} champion={champion} matches={sampleByChampion.get(champion.id || champion.name)}
               group={group} endpoint={endpoint} headers={headers} cache={cache} />)}

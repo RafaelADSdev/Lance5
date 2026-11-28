@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  Activity, Check, Coins, Crown, ExternalLink,
-  ImagePlus, LoaderCircle, Pencil, Plus, Search, Swords,
+  Activity, Check, CircleAlert, Coins, Crown, ExternalLink,
+  ImagePlus, LoaderCircle, Pencil, Plus, RefreshCw, Search, Swords,
   Trash2, UserPlus, Users, X,
 } from 'lucide-react';
 import { LaneIcon, LaneSelect, lanes } from './lanes.jsx';
@@ -126,8 +126,40 @@ function opggUrl(riotId) {
   return `https://op.gg/pt/lol/summoners/br/${name}-${tag}`;
 }
 
-export function ProfileDialog({ roomId, player, token, sessionToken, onClose }) {
+export function ProfileDialog({ roomId, player, token, sessionToken, canRefresh, onClose }) {
   const headers = useMemo(() => roomHeaders(token, sessionToken), [token, sessionToken]);
+  const endpoint = `/api/rooms/${encodeURIComponent(roomId)}/players/${encodeURIComponent(player.id)}/opgg`;
+  const refreshRequest = useRef(null);
+  const [refresh, setRefresh] = useState({ busy: false, revision: 0 });
+
+  useEffect(() => () => refreshRequest.current?.abort(), []);
+
+  async function refreshProfile() {
+    if (refreshRequest.current) return;
+    const request = new AbortController();
+    refreshRequest.current = request;
+    setRefresh((current) => ({ ...current, busy: true, message: undefined, error: undefined }));
+
+    try {
+      const response = await fetch(endpoint + '/refresh', { method: 'POST', headers, signal: request.signal });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data) throw new Error(data?.error || 'Não foi possível consultar o OP.GG agora.');
+      if (!request.signal.aborted) {
+        setRefresh((current) => ({ busy: false, revision: current.revision + 1, message: 'Dados consultados no OP.GG.' }));
+      }
+    } catch (error) {
+      if (!request.signal.aborted) {
+        setRefresh((current) => ({
+          ...current,
+          busy: false,
+          error: error instanceof TypeError ? 'A conexão com a sala foi interrompida.' : error.message,
+        }));
+      }
+    } finally {
+      refreshRequest.current = null;
+    }
+  }
+
   return (
     <DialogFrame className="roster-dialog--opgg" title="Perfil no OP.GG" onClose={onClose}>
       <div className="roster-profile">
@@ -136,17 +168,32 @@ export function ProfileDialog({ roomId, player, token, sessionToken, onClose }) 
             <Avatar player={player} />
             <div className="roster-profile__name">
               <strong>{player.nick}</strong>
-              <span>{player.riotId}</span>
+              <div className="roster-profile__details">
+                <span>{player.riotId}</span>
+                <LaneBadge lane={player.lane} fill={player.fill} />
+              </div>
             </div>
           </div>
           <div className="roster-profile__actions">
-            <LaneBadge lane={player.lane} fill={player.fill} />
+            {canRefresh && (
+              <button type="button" className="roster-button roster-button--primary roster-profile__refresh"
+                aria-disabled={refresh.busy} aria-busy={refresh.busy} onClick={() => void refreshProfile()}>
+                {refresh.busy ? <LoaderCircle className="roster-spinner" size={15} aria-hidden="true" /> : <RefreshCw size={15} aria-hidden="true" />}
+                {refresh.busy ? 'Consultando…' : 'Atualizar perfil'}
+              </button>
+            )}
             <a className="roster-button roster-profile__link" href={opggUrl(player.riotId)} target="_blank" rel="noopener noreferrer">
               Abrir no OP.GG <ExternalLink size={15} aria-hidden="true" />
             </a>
           </div>
+          {(refresh.message || refresh.error) && (
+            <p className="roster-profile__notice" role={refresh.error ? 'alert' : 'status'}>
+              {refresh.error ? <CircleAlert size={15} aria-hidden="true" /> : <Check size={15} aria-hidden="true" />}
+              {refresh.error || refresh.message}
+            </p>
+          )}
         </header>
-        <OpggProfile roomId={roomId} player={player} headers={headers} />
+        <OpggProfile endpoint={endpoint} headers={headers} refreshRevision={refresh.revision} />
       </div>
     </DialogFrame>
   );
@@ -244,7 +291,8 @@ export function PlayersView({ room, viewer, token, sessionToken, busy, onEdit, o
         )}
       </div>
       {selectedForRemoval && canEdit && <RemoveDialog player={selectedForRemoval} onClose={() => setRemoveId(null)} onRemove={onRemove} />}
-      {selectedProfile?.riotId && <ProfileDialog key={selectedProfile.id + ':' + selectedProfile.riotId} roomId={room.id} player={selectedProfile} token={token} sessionToken={sessionToken} onClose={() => setProfileId(null)} />}
+      {selectedProfile?.riotId && <ProfileDialog key={selectedProfile.id + ':' + selectedProfile.riotId} roomId={room.id} player={selectedProfile}
+        token={token} sessionToken={sessionToken} canRefresh={viewer.role !== 'spectator'} onClose={() => setProfileId(null)} />}
     </section>
   );
 }

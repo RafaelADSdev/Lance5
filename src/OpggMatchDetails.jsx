@@ -1,12 +1,12 @@
 import { useId, useRef, useState } from 'react';
-import { BarChart3, ChevronDown, Clock3, List, Shield } from 'lucide-react';
+import { BarChart3, ChevronDown, Clock3, Gem, List, Package, Shield, Sparkles } from 'lucide-react';
 import { LaneIcon, lanes } from './lanes.jsx';
 import './opgg-match-details.css';
 
 const views = [
   { id: 'score', label: 'Placar', icon: List },
   { id: 'analysis', label: 'Análise', icon: BarChart3 },
-  { id: 'runes', label: 'Runas', icon: Shield },
+  { id: 'runes', label: 'Runas e itens', icon: Shield },
 ];
 
 const positions = {
@@ -27,6 +27,20 @@ const pingLabels = [
   ['A caminho', 'onMyWayPings'], ['Pressionar', 'pushPings'], ['Visão removida', 'visionClearedPings'],
 ];
 const eventLabels = { buy: 'Comprou', sell: 'Vendeu', undo: 'Desfez alteração', destroy: 'Item consumido ou removido' };
+const shardImages = 'https://ddragon.leagueoflegends.com/cdn/img/perk-images/StatMods/';
+const shardAssets = {
+  5001: ['Escalamento de Vida', 'HealthPlus'],
+  5002: ['Armadura', 'Armor'],
+  5003: ['Resistência Mágica', 'MagicRes'],
+  5005: ['Velocidade de Ataque', 'AttackSpeed'],
+  5007: ['Aceleração de Habilidade', 'CDRScaling'],
+  5008: ['Força Adaptativa', 'AdaptiveForce'],
+  5010: ['Velocidade de Movimento', 'MovementSpeed'],
+  5011: ['Vida', 'HealthScaling'],
+  5012: ['Escalamento de Resistência', 'AdaptiveForceScaling'],
+  5013: ['Tenacidade e Resistência a Lentidão', 'Tenacity'],
+};
+const shardSlots = ['Ofensivo', 'Flexível', 'Defensivo'];
 const formatter = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
 const list = (value) => Array.isArray(value) ? value.filter((entry) => entry != null) : [];
@@ -108,7 +122,7 @@ function Loadout({ player, showRunes = false }) {
   const runes = showRunes ? list(player.runeAssets) : [];
   return (
     <div className="opgg-md-loadout">
-      <Assets label="Itens" values={items} fallback="Item" />
+      <Assets label="Inventário final" values={items} fallback="Item" />
       <Assets label="Item de função" values={[roleItem]} fallback="Item" />
       <Assets label="Feitiços" values={spells} fallback="Feitiço" />
       <Assets label="Runas registradas" values={runes} fallback="Runa" />
@@ -145,7 +159,6 @@ function Participant({ player, team, duration, focused }) {
     ['Sentinelas colocadas', wards], ['Sentinelas destruídas', player.vision?.wardsKilled],
     ['Sentinelas de controle compradas', player.vision?.controlWardsBought ?? player.boughtWards],
     ['Sentinelas de controle colocadas', player.vision?.controlWardsPlaced],
-    ['Posição no OP Score', player.opScoreRank],
   ];
   const kda = [player.kills, player.deaths, player.assists];
   return (
@@ -164,8 +177,6 @@ function Participant({ player, team, duration, focused }) {
           <Cell label="Farm" value={finite(player.cs) ? format(player.cs) : undefined} note={finite(farmRate) ? `${format(farmRate)}/min` : undefined} />
           <Cell label="Dano" value={finite(player.damage) ? compact.format(player.damage) : undefined} note={finite(damageRate) ? `${format(damageRate)}/min` : undefined} />
           <Cell label="Visão" value={finite(vision) ? format(vision) : finite(wards) ? `${format(wards)} sent.` : undefined} />
-          <Cell label="OP Score" value={finite(player.opScore) ? format(player.opScore) : undefined}
-            note={finite(player.opScoreRank) && player.opScoreRank > 0 ? `${format(player.opScoreRank)}º no placar` : undefined} />
           <span className="opgg-md-equipment">
             {items.map(({ name, image }, index) => <span key={`${image}-${index}`} title={name}><Artwork image={image} alt={name} /></span>)}
           </span>
@@ -198,7 +209,7 @@ function Scoreboard({ teams, duration, focus }) {
               ['Primeiro abate', typeof team.firstBlood === 'boolean' ? team.firstBlood ? 'Sim' : 'Não' : undefined]]} />
             {participants.length ? (
               <div>
-                <div className="opgg-md-columns" aria-hidden="true"><span>Jogador</span><span>KDA</span><span>Farm</span><span>Dano</span><span>Visão</span><span>OP Score</span><span>Itens</span></div>
+                <div className="opgg-md-columns" aria-hidden="true"><span>Jogador</span><span>KDA</span><span>Farm</span><span>Dano</span><span>Visão</span><span>Itens</span></div>
                 <ul className="opgg-md-score" aria-label={`Jogadores · ${name}`}>
                   {participants.map((player, position) => <Participant key={`${player.riotId ?? player.championId}-${position}`}
                     player={player} team={team} duration={duration} focused={player === focus || player.isTarget === true} />)}
@@ -238,48 +249,54 @@ function Resources({ lane }) {
   );
 }
 
-function Events({ timeline, items }) {
-  const [visible, setVisible] = useState(8);
+function ItemOrder({ events: recordedEvents, items }) {
+  const [visible, setVisible] = useState(10);
   const assets = new Map(list(items).map((item) => [item.id, item]));
-  const words = (id, item) => asset(item ?? assets.get(id) ?? id, 'Item');
-  const events = [
-    ...list(timeline?.itemEvents).flatMap((event) => {
-      const label = eventLabels[event.type];
-      if (typeof label !== 'string' || !finite(event.timeMs)) return [];
-      if (event.type === 'undo' && finite(event.beforeId) && finite(event.afterId)) {
-        const before = words(event.beforeId)?.name ?? 'Slot vazio';
-        const after = words(event.afterId)?.name ?? 'Slot vazio';
-        return [{ timeMs: event.timeMs, label, name: `${before} → ${after}` }];
-      }
-      const { name, image } = words(event.itemId, event.item) ?? {};
-      return [{ timeMs: event.timeMs, label, name, image }];
-    }),
-    ...list(timeline?.skillEvents).filter(({ timeMs, slot }) => finite(timeMs) && ['Q', 'W', 'E', 'R'].includes(slot))
-      .map(({ timeMs, slot }) => ({ timeMs, label: 'Evoluiu habilidade', name: slot })),
-  ].sort((left, right) => left.timeMs - right.timeMs);
+  const itemAt = (id, item) => asset(item ?? assets.get(id) ?? id, 'Item');
+  const events = list(recordedEvents).flatMap((event) => {
+    const label = eventLabels[event.type];
+    if (typeof label !== 'string' || !finite(event.timeMs) || event.timeMs < 0) return [];
+    if (event.type === 'undo') {
+      if (!finite(event.beforeId) || !finite(event.afterId)) return [];
+      const before = itemAt(event.beforeId, event.beforeItem);
+      const after = itemAt(event.afterId, event.afterItem);
+      return [{ ...event, label, name: `${before?.name ?? 'Slot vazio'} → ${after?.name ?? 'Slot vazio'}`, image: after?.image ?? before?.image }];
+    }
+    const item = itemAt(event.itemId, event.item);
+    return item ? [{ ...event, label, ...item }] : [];
+  }).sort((left, right) => left.timeMs - right.timeMs);
 
-  if (!events.length) return <Empty>A linha do tempo de itens e habilidades está indisponível.</Empty>;
+  if (!events.length) return <Empty>A ordem dos itens não está disponível para este jogador.</Empty>;
   return (
     <>
-      <ol className="opgg-md-events">
-        {events.slice(0, visible).map(({ timeMs, label, name, image }, index) => <li key={`${timeMs}-${index}`}>
-          <time dateTime={`PT${timeMs / 1000}S`}><Clock3 size={13} aria-hidden="true" /> {clock(timeMs)}</time>
-          <span>{label}</span>{name && <strong><Artwork key={image} image={image} />{name}</strong>}
-        </li>)}
+      <ol className="opgg-md-item-order" aria-label="Sequência de itens">
+        {events.slice(0, visible).map(({ timeMs, label, name, image, type }, index) => (
+          <li key={`${timeMs}-${index}`} data-type={type}>
+            <time dateTime={`PT${timeMs / 1000}S`}><Clock3 size={13} aria-hidden="true" /> {clock(timeMs)}</time>
+            <span className="opgg-md-item-icon">
+              <Package size={16} aria-hidden="true" /><Artwork key={image} image={image} />
+            </span>
+            <span className="opgg-md-item-description"><small>{label}</small><strong>{name}</strong></span>
+          </li>
+        ))}
       </ol>
-      {events.length > visible && <button type="button" className="opgg-md-more" onClick={() => setVisible((count) => count + 12)}>Mostrar mais eventos</button>}
+      {events.length > visible && (
+        <button type="button" className="opgg-md-more" onClick={() => setVisible((count) => count + 12)}>Mostrar mais itens</button>
+      )}
     </>
   );
 }
 
-function ScoreHistory({ timeline }) {
-  const records = list(timeline).filter(({ second, score }) => finite(second) && finite(score));
-  if (!records.length) return null;
+function SkillOrder({ events }) {
+  const skills = list(events).filter(({ timeMs, slot }) => finite(timeMs) && timeMs >= 0 && ['Q', 'W', 'E', 'R'].includes(slot))
+    .sort((left, right) => left.timeMs - right.timeMs);
+  if (!skills.length) return <Empty>A ordem de evolução das habilidades está indisponível.</Empty>;
   return (
-    <details className="opgg-md-score-history">
-      <summary>OP Score ao longo da partida <ChevronDown size={15} className="opgg-md-caret" aria-hidden="true" /></summary>
-      <ul>{records.map(({ second, score }, index) => <li key={`${second}-${index}`}><time dateTime={`PT${second}S`}>{clock(second * 1000)}</time><strong>{format(score)}</strong></li>)}</ul>
-    </details>
+    <ol className="opgg-md-skill-order" aria-label="Sequência de habilidades">
+      {skills.map(({ timeMs, slot }, index) => <li key={`${timeMs}-${index}`}>
+        <strong>{slot}</strong><time dateTime={`PT${timeMs / 1000}S`}>{clock(timeMs)}</time>
+      </li>)}
+    </ol>
   );
 }
 
@@ -296,7 +313,6 @@ function Analysis({ match, focus, team }) {
     ['Pontuação de visão', vision?.visionScore ?? focus?.visionScore], ['Sentinelas colocadas', vision?.wardsPlaced ?? focus?.wards],
     ['Sentinelas destruídas', vision?.wardsKilled], ['Sentinelas de controle compradas', vision?.controlWardsBought ?? focus?.boughtWards],
     ['Sentinelas de controle colocadas', vision?.controlWardsPlaced],
-    ['OP Score', focus?.opScore],
   ];
   return (
     <div className="opgg-md-panels opgg-md-analysis">
@@ -306,44 +322,113 @@ function Analysis({ match, focus, team }) {
       </section>}
       <section className="opgg-md-section"><h5>Comparação aos 15 min</h5><Resources lane={match.timeline?.laneAt15} /></section>
       <section className="opgg-md-section">
-        <h5>Eventos da partida</h5>
-        <Events timeline={match.timeline} items={focus?.items} />
+        <h5>Evolução das habilidades</h5>
+        <SkillOrder events={match.timeline?.skillEvents} />
       </section>
       {spellUses.some(([, value]) => finite(value)) && (
         <section className="opgg-md-section"><h5>Usos de habilidades e feitiços</h5><Metrics values={spellUses} /></section>
       )}
       {pingValues.some(([, value]) => finite(value)) && <section className="opgg-md-section"><h5>Pings registrados</h5><Metrics values={pingValues} /></section>}
-      <ScoreHistory timeline={focus?.opScoreTimeline} />
     </div>
   );
 }
 
-function RunePage({ player }) {
+function RuneIcon({ value, keystone = false, shard = false }) {
+  const Icon = shard ? Gem : Sparkles;
+  return (
+    <span className="opgg-md-rune-icon" data-keystone={keystone || undefined}>
+      <Icon size={16} aria-hidden="true" />
+      <Artwork key={value?.image} image={value?.image} />
+    </span>
+  );
+}
+
+function RuneTree({ label, styleId, tree, choices, primary = false }) {
+  if (!tree && !choices.length) return null;
+  return (
+    <section className="opgg-md-rune-tree" data-path={styleId}>
+      <header className="opgg-md-rune-tree__header">
+        <RuneIcon value={tree} />
+        <div>
+          <h6>{label}</h6>
+          <strong>{tree?.name ?? 'Árvore não identificada'}</strong>
+        </div>
+      </header>
+      {choices.length ? (
+        <ul className="opgg-md-rune-choices">
+          {choices.map((choice, index) => {
+            const keystone = primary && index === 0;
+            return (
+              <li key={choice.name + '-' + index} data-keystone={keystone || undefined}>
+                <RuneIcon value={choice} keystone={keystone} />
+                <span>{keystone && <small>Runa essencial</small>}<strong>{choice.name}</strong></span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="opgg-md-rune-tree__note">Seleções indisponíveis para esta árvore.</p>}
+    </section>
+  );
+}
+
+function RunePage({ player, itemEvents }) {
   if (!player) return <Empty>Não foi possível identificar o jogador para mostrar as runas.</Empty>;
   const perks = player.perks;
   const summary = player.runes;
   const known = new Map([...list(player.runeAssets), ...list(perks?.assets), ...list(player.perkAssets)].map((value) => [value.id, value]));
-  const resolve = (ids) => list(ids).map((id) => known.get(id) ?? id);
-  const primary = resolve(perks?.primary ? [perks.primary.styleId, ...list(perks.primary.idList)] : [summary?.primaryPage, summary?.primary]);
-  const secondary = resolve(perks?.secondary ? [perks.secondary.styleId, ...list(perks.secondary.idList)] : [summary?.secondaryPage]);
-  const shards = resolve(perks?.shards);
-  const groupsAvailable = [...primary, ...secondary, ...shards].some((value) => asset(value, 'Runa'));
+  const resolve = (id, fallback = 'Runa') => asset(known.get(id) ?? id, fallback);
+  const primaryId = perks?.primary?.styleId ?? summary?.primaryPage;
+  const secondaryId = perks?.secondary?.styleId ?? summary?.secondaryPage;
+  const primary = list(perks?.primary?.idList ?? [summary?.primary]).map((id) => resolve(id)).filter(Boolean);
+  const secondary = list(perks?.secondary?.idList).map((id) => resolve(id)).filter(Boolean);
+  const primaryTree = resolve(primaryId, 'Árvore');
+  const secondaryTree = resolve(secondaryId, 'Árvore');
+  const shards = list(perks?.shards).flatMap((id, index) => {
+    const staticAsset = shardAssets[id];
+    const value = known.has(id) || !staticAsset
+      ? resolve(id, 'Fragmento')
+      : { name: staticAsset[0], image: shardImages + 'StatMods' + staticAsset[1] + 'Icon.png' };
+    return value ? [{ ...value, slot: shardSlots[index] }] : [];
+  });
+  const groupsAvailable = primaryTree || secondaryTree || primary.length || secondary.length || shards.length;
+  const fullRunePage = Boolean(primaryTree && secondaryTree && primary.length === 4 && secondary.length === 2 && shards.length === 3);
   return (
     <div className="opgg-md-panels">
       <section className="opgg-md-section">
         <h5>Runas do jogador</h5>
-        {groupsAvailable ? <div className="opgg-md-rune-grid">
-          <Assets label="Árvore principal" values={primary} fallback="Runa" />
-          <Assets label="Árvore secundária" values={secondary} fallback="Runa" />
-          <Assets label="Fragmentos" values={shards} fallback="Fragmento" />
-        </div> : known.size ? <Assets label="Runas registradas" values={[...known.values()]} fallback="Runa" /> : <Empty>O OP.GG não retornou as runas desta partida.</Empty>}
+        {groupsAvailable ? (
+          <>
+            {!fullRunePage && <p className="opgg-md-rune-note">A partida disponibilizou apenas parte da página de runas.</p>}
+            <div className="opgg-md-rune-grid">
+              <RuneTree label="Árvore principal" styleId={primaryId} tree={primaryTree} choices={primary} primary />
+              <RuneTree label="Árvore secundária" styleId={secondaryId} tree={secondaryTree} choices={secondary} />
+            </div>
+            {!!shards.length && (
+              <section className="opgg-md-shards">
+                <h6>Fragmentos</h6>
+                <ul className="opgg-md-rune-choices">
+                  {shards.map((shard, index) => (
+                    <li key={index}>
+                      <RuneIcon value={shard} shard />
+                      <span><small>{shard.slot}</small><strong>{shard.name}</strong></span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        ) : known.size ? <Assets label="Runas registradas" values={[...known.values()]} fallback="Runa" /> : <Empty>As runas desta partida estão indisponíveis.</Empty>}
       </section>
-      <section className="opgg-md-section"><h5>Equipamento do jogador</h5><Loadout player={player} /></section>
+      <section className="opgg-md-section">
+        <h5>Ordem dos itens</h5>
+        <ItemOrder events={itemEvents} items={player.items} />
+      </section>
+      <section className="opgg-md-section"><h5>Equipamento final</h5><Loadout player={player} /></section>
     </div>
   );
 }
 
-function Runes({ teams, focus, individual }) {
+function Runes({ teams, focus, individual, timeline }) {
   const [selection, setSelection] = useState('');
   const pickerId = useId();
   const groups = teams.map((team, index) => ({
@@ -354,6 +439,8 @@ function Runes({ teams, focus, individual }) {
   const options = groups.flatMap((team) => team.members);
   const selected = options.find((entry) => entry.id === selection) ?? options.find((entry) => entry.player === focus);
   const player = !selected || selected.player === focus ? individual : selected.player;
+  const isFocus = !selected || selected.player === focus;
+  const itemEvents = player?.itemEvents ?? (isFocus ? timeline?.itemEvents : undefined);
 
   return (
     <div className="opgg-md-panels">
@@ -373,7 +460,7 @@ function Runes({ teams, focus, individual }) {
           </select>
         </div>
       )}
-      <RunePage player={player} />
+      <RunePage key={selected?.id ?? 'focus'} player={player} itemEvents={itemEvents} />
     </div>
   );
 }
@@ -415,7 +502,8 @@ export function OpggMatchDetails({ data, player }) {
       {views.map(({ id: view }) => <div className="opgg-md-panel" key={view} role="tabpanel" id={`${id}-${view}-panel`}
         aria-labelledby={`${id}-${view}-tab`} tabIndex={0} hidden={active !== view}>
         {active === view && (view === 'score' ? <Scoreboard teams={teams} duration={match.durationSeconds} focus={focus} />
-          : view === 'analysis' ? <Analysis match={match} focus={individual} team={team} /> : <Runes teams={teams} focus={focus} individual={individual} />)}
+          : view === 'analysis' ? <Analysis match={match} focus={individual} team={team} />
+            : <Runes teams={teams} focus={focus} individual={individual} timeline={match.timeline} />)}
       </div>)}
     </section>
   );

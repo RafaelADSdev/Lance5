@@ -13,9 +13,13 @@ const PROFILE_FIELDS = [
 ];
 const CACHE_TTL = 5 * 60 * 1000;
 const CACHE_LIMIT = 200;
+const REFRESH_INTERVAL = 20_000;
+const CONCURRENT_REFRESH_LIMIT = 6;
 const MAX_PAYLOAD = 256 * 1024;
 const cache = new Map();
 const pendingRequests = new Map();
+const refreshRequests = new Map();
+const refreshCooldown = new Map();
 let sessionPromise;
 
 class ExpiredSession extends Error {}
@@ -223,39 +227,48 @@ async function callTool(name, fields, desiredOutputFields) {
   return readToolData(call.result);
 }
 
-function cachedLookup(key, loader) {
+function cacheScope({ name, tag }) {
+  return JSON.stringify((name + '#' + tag).toLowerCase()) + ':';
+}
+
+function statsKey(identity, { view, id, createdAt }) {
+  return cacheScope(identity) + JSON.stringify([view, id, createdAt]);
+}
+
+function cachedLookup(key, loader, fresh = false) {
   const cached = cache.get(key);
-  if (cached?.expiresAt > Date.now()) return cached.value;
-  cache.delete(key);
+  if (!fresh && cached?.expiresAt > Date.now()) return cached.value;
+  if (cached?.expiresAt <= Date.now()) cache.delete(key);
   if (pendingRequests.has(key)) return pendingRequests.get(key);
 
   const pending = loader().then((value) => {
-    cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL });
-    if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value);
+    if (pendingRequests.get(key) === pending) {
+      cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL });
+      if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value);
+    }
     return value;
   }).catch((error) => {
     if (error instanceof HttpError && error.status !== 400) throw error;
     throw new HttpError(502, 'O OP.GG está indisponível no momento. Tente novamente ou abra o perfil no site.');
-  }).finally(() => pendingRequests.delete(key));
+  }).finally(() => {
+    if (pendingRequests.get(key) === pending) pendingRequests.delete(key);
+  });
   pendingRequests.set(key, pending);
   return pending;
 }
 
 export async function lookupOpggProfile(riotId) {
   const identity = parseRiotId(riotId);
-  const key = JSON.stringify(['profile', identity.name.toLowerCase(), identity.tag.toLowerCase()]);
+  const key = cacheScope(identity) + 'profile';
   return cachedLookup(key, async () => {
     const { summoner } = await callTool('lol_get_summoner_profile', identityArgs(identity), PROFILE_FIELDS);
     return profileSummary(summoner, identity);
   });
 }
 
-export async function lookupOpggStats(riotId, options) {
-  const identity = parseRiotId(riotId);
-  const request = validateStatsRequest(options);
+function readOpggStats(identity, request, fresh = false) {
   const canonical = identity.name + '#' + identity.tag;
-  const key = JSON.stringify([request.view, canonical.toLowerCase(), request.id, request.createdAt]);
-  return cachedLookup(key, async () => {
+  return cachedLookup(statsKey(identity, request), async () => {
     const detail = await fetchStats(request, {
       riotId: canonical,
       args: identityArgs(identity),
@@ -263,5 +276,39 @@ export async function lookupOpggStats(riotId, options) {
       summarize: (source) => profileSummary(source, identity),
     });
     return { riotId: canonical, url: getOpggProfileUrl(canonical), ...detail };
-  });
+  }, fresh);
+}
+
+export async function lookupOpggStats(riotId, options) {
+  return readOpggStats(parseRiotId(riotId), validateStatsRequest(options));
+}
+
+export async function refreshOpggProfile(riotId) {
+  const identity = parseRiotId(riotId);
+  const scope = cacheScope(identity);
+  if (refreshRequests.has(scope)) return refreshRequests.get(scope);
+
+  const now = Date.now();
+  if (refreshCooldown.get(scope) > now) {
+    throw new HttpError(429, 'Aguarde alguns segundos antes de atualizar o perfil novamente.');
+  }
+  for (const [key, until] of refreshCooldown) {
+    if (until <= now) refreshCooldown.delete(key);
+  }
+  if (refreshRequests.size >= CONCURRENT_REFRESH_LIMIT || refreshCooldown.size >= CACHE_LIMIT) {
+    throw new HttpError(429, 'Muitas atualizações em andamento. Tente novamente em instantes.');
+  }
+  refreshCooldown.set(scope, now + REFRESH_INTERVAL);
+
+  const request = { view: 'overview' };
+  const overviewKey = statsKey(identity, request);
+  const pending = Promise.resolve(readOpggStats(identity, request, true)).then(() => {
+    for (const entries of [cache, pendingRequests]) {
+      for (const key of entries.keys()) {
+        if (key !== overviewKey && key.startsWith(scope)) entries.delete(key);
+      }
+    }
+  }).finally(() => refreshRequests.delete(scope));
+  refreshRequests.set(scope, pending);
+  return pending;
 }

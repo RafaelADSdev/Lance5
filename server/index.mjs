@@ -298,14 +298,24 @@ export function createAppServer({
           if (await serveFile(req, res, photo.path, photo.mime, 'public, max-age=31536000, immutable')) return;
           throw new HttpError(404, 'Foto não encontrada.');
         }
-        const opggRoute = /^\/players\/([0-9a-f-]{36})\/opgg$/.exec(route);
-        if (opggRoute && req.method === 'GET') {
+        const opggRoute = /^\/players\/([0-9a-f-]{36})\/opgg(\/refresh)?$/.exec(route);
+        const refreshOpgg = Boolean(opggRoute?.[2]);
+        if (opggRoute && req.method === (refreshOpgg ? 'POST' : 'GET')) {
           const userId = await roomAccountId(id, session);
           const record = store.get(id);
-          getViewer(store, record, authorization, userId);
+          const viewer = getViewer(store, record, authorization, userId);
+          if (refreshOpgg && viewer.role === 'spectator') {
+            throw new HttpError(403, 'Entre na sala para atualizar o perfil.');
+          }
           const player = record.room.players.find(({ id: playerId }) => playerId === opggRoute[1]);
           if (!player) throw new HttpError(404, 'Jogador não encontrado.');
           if (!player.riotId) throw new HttpError(409, 'Vincule um Riot ID ao jogador para consultar o OP.GG.');
+          if (refreshOpgg) {
+            if (url.searchParams.size) throw new HttpError(400, 'Parâmetros inválidos para atualizar o perfil.');
+            await opgg.refreshOpggProfile(player.riotId);
+            json(res, 200, {});
+            return;
+          }
           const options = opggOptions(url.searchParams);
           const data = options ? await opgg.lookupOpggStats(player.riotId, options) : await opgg.lookupOpggProfile(player.riotId);
           json(res, 200, options?.view === 'match' ? await enrichRiotMatch(player.riotId, data) : data);

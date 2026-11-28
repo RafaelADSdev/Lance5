@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Activity, BarChart3, ChevronDown, CircleAlert, Clock3, History, LoaderCircle, Shield, Swords, Trophy } from 'lucide-react';
+import { Activity, ChevronDown, CircleAlert, Clock3, History, LoaderCircle, Shield, Swords, Trophy } from 'lucide-react';
 import { LaneIcon, lanes } from './lanes.jsx';
 import { OpggChampions } from './OpggChampions.jsx';
 import { OpggMatchDetails } from './OpggMatchDetails.jsx';
@@ -77,7 +77,7 @@ async function getProfile(endpoint, headers, signal) {
   return data;
 }
 
-function useProfile(endpoint, headers) {
+function useProfile(endpoint, headers, revision = 0) {
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -87,13 +87,22 @@ function useProfile(endpoint, headers) {
     getProfile(endpoint, headers, controller.signal).then((data) => {
       if (!controller.signal.aborted) setResult({ endpoint, attempt, data });
     }).catch((error) => {
-      if (!controller.signal.aborted) setResult({ endpoint, attempt, error: error.message });
+      if (!controller.signal.aborted) {
+        setResult((previous) => ({
+          endpoint,
+          attempt,
+          data: previous?.endpoint === endpoint ? previous.data : undefined,
+          error: error.message,
+        }));
+      }
     });
     return () => controller.abort();
-  }, [endpoint, headers, attempt]);
+  }, [endpoint, headers, attempt, revision]);
 
+  const current = result?.endpoint === endpoint ? result : null;
   return {
-    ...(result?.endpoint === endpoint && result.attempt === attempt ? result : {}),
+    data: current?.data,
+    error: current?.attempt === attempt ? current.error : undefined,
     retry: () => setAttempt((current) => current + 1),
   };
 }
@@ -213,66 +222,6 @@ function SeasonHistory({ seasons }) {
   );
 }
 
-function LadderHistory({ history }) {
-  if (!history.length) return null;
-  const hasElo = history.some((entry) => hasValue(entry.elo));
-  return (
-    <details className="opgg-fold opgg-ladder">
-      <summary><span><BarChart3 size={17} aria-hidden="true" /> Histórico de PDL</span><ChevronDown size={16} className="opgg-caret" aria-hidden="true" /></summary>
-      <div className="opgg-table-scroll">
-        <table className="opgg-table">
-          <thead><tr><th scope="col">Data</th><th scope="col">Elo</th><th scope="col">PDL</th>{hasElo && <th scope="col">Pontos na progressão</th>}</tr></thead>
-          <tbody>{history.map(({ date, rank, lp, elo }, index) => (
-            <tr key={`${date}-${index}`}><th scope="row">{dateLabel(date) || date}</th><td>{rank ?? '—'}</td><td>{number(lp)}</td>{hasElo && <td>{number(elo)}</td>}</tr>
-          ))}</tbody>
-        </table>
-      </div>
-    </details>
-  );
-}
-
-function HistoryChart({ history }) {
-  const ordered = history
-    .map((entry) => ({ ...entry, stamp: Date.parse(entry.date) }))
-    .filter(({ stamp }) => Number.isFinite(stamp))
-    .sort((first, last) => first.stamp - last.stamp);
-  const progression = ordered.filter(({ elo }) => Number.isFinite(elo));
-  const rank = ordered.at(-1)?.rank;
-  const lastDifferentRank = ordered.findLastIndex((entry) => entry.rank && entry.rank !== rank);
-  const sameRank = ordered.slice(lastDifferentRank + 1).filter((entry) => rank && entry.rank === rank && Number.isFinite(entry.lp));
-  const points = progression.length >= 2 ? progression : sameRank;
-  if (points.length < 2) return null;
-
-  const field = progression.length >= 2 ? 'elo' : 'lp';
-  const first = points[0];
-  const last = points.at(-1);
-  const timespan = last.stamp - first.stamp;
-  const values = points.map((point) => point[field]);
-  const min = Math.min(...values);
-  const range = Math.max(...values) - min;
-  const coordinates = points.map((point, index) => [
-    timespan ? (point.stamp - first.stamp) / timespan * 100 : index / (points.length - 1) * 100,
-    range ? 86 - (point[field] - min) / range * 72 : 50,
-  ]);
-  const shape = coordinates.map(([x, y]) => x + '% ' + y + '%');
-  const edge = [...coordinates].reverse().map(([x, y]) => x + '% ' + (y + 2) + '%');
-  const label = 'Progressão ranqueada de ' + dateLabel(first.date) + ' a ' + dateLabel(last.date)
-    + '. Registro inicial: ' + rankLabel(first) + '. Registro final: ' + rankLabel(last) + '.';
-
-  return (
-    <div className="opgg-progression">
-      <div className="opgg-progression__head">
-        <strong>Progressão ranqueada</strong><span>{rankLabel(last)}</span>
-      </div>
-      <div className="opgg-progression__chart" role="img" aria-label={label}>
-        <div className="opgg-progression__fill" style={{ clipPath: 'polygon(' + [...shape, '100% 100%', '0 100%'].join(',') + ')' }} />
-        <div className="opgg-progression__line" style={{ clipPath: 'polygon(' + [...shape, ...edge].join(',') + ')' }} />
-      </div>
-      <div className="opgg-progression__dates"><span>{dateLabel(first.date)}</span><span>{dateLabel(last.date)}</span></div>
-    </div>
-  );
-}
-
 function RecentChampions({ matches }) {
   const records = new Map();
   for (const match of matches) {
@@ -311,7 +260,6 @@ function RecentChampions({ matches }) {
 
 function Dashboard({ overview, recent, endpoint, headers, onViewAll }) {
   const data = overview.data;
-  const history = data?.lpHistory ?? [];
   const ranked = data?.ranked ?? (hasValue(data?.rank) ? [{ ...data, queue: 'SOLORANKED' }] : []);
   const updated = dateLabel(data?.updatedAt, dateTimes);
   const metadata = [['Nível', data?.level], ['Posição no ranking', data?.ladder?.rank], ['Jogadores no ranking', data?.ladder?.total]];
@@ -320,10 +268,9 @@ function Dashboard({ overview, recent, endpoint, headers, onViewAll }) {
       <div className="opgg-dashboard__aside">
         {data ? (
           <>
+            {overview.error && <SectionState {...overview} />}
             {ranked.length ? <div className="opgg-ranked">{ranked.map((item, index) => <RankCard key={item.queue ?? index} item={item} />)}</div>
               : <EmptySection>O OP.GG não retornou dados das filas ranqueadas.</EmptySection>}
-            <HistoryChart history={history} />
-            <LadderHistory history={history} />
             {(updated || metadata.some(([, value]) => hasValue(value))) && (
               <div className="opgg-overview-meta">
                 <Metrics values={metadata} />
@@ -334,6 +281,7 @@ function Dashboard({ overview, recent, endpoint, headers, onViewAll }) {
         ) : <SectionState {...overview} message="Consultando o elo…" />}
       </div>
       <div className="opgg-dashboard__feed">
+        {recent.data && recent.error && <SectionState {...recent} />}
         {recent.data ? <Matches data={recent.data} endpoint={endpoint} headers={headers} onViewAll={onViewAll} />
           : <SectionState {...recent} message="Consultando as partidas…" />}
       </div>
@@ -385,10 +333,6 @@ function MatchRow({ match, result, endpoint, headers }) {
             <img src={item.image} alt={item.name ?? 'Item ' + item.id} width="21" height="21" loading="lazy" referrerPolicy="no-referrer" />
           </span>
         ))}
-      </span>
-      <span className="opgg-game-score">
-        {hasValue(player.opScore) && <strong>{number(player.opScore)} <abbr title="OP Score">OP</abbr></strong>}
-        {hasValue(player.opScoreRank) && <small>{number(player.opScoreRank)}º no placar</small>}
       </span>
       <span className="opgg-game-result"><strong className={'opgg-result-badge ' + result.className}>{result.label}</strong></span>
     </>
@@ -511,16 +455,14 @@ function Matches({ data, endpoint, headers, onViewAll }) {
   );
 }
 
-export function OpggProfile({ roomId, player, headers }) {
+export function OpggProfile({ endpoint, headers, refreshRevision }) {
   const [active, setActive] = useState('overview');
   const [visited, setVisited] = useState(() => new Set(['overview']));
   const tabId = useId();
   const buttons = useRef([]);
-  const endpoint = `/api/rooms/${encodeURIComponent(roomId)}/players/${encodeURIComponent(player.id)}/opgg`;
-
-  const overview = useProfile(endpoint + '?view=overview', headers);
-  const recent = useProfile(endpoint + '?view=matches', headers);
-  const champions = useProfile(visited.has('champions') ? endpoint + '?view=champions' : null, headers);
+  const overview = useProfile(endpoint + '?view=overview', headers, refreshRevision);
+  const recent = useProfile(endpoint + '?view=matches', headers, refreshRevision);
+  const champions = useProfile(visited.has('champions') ? endpoint + '?view=champions' : null, headers, refreshRevision);
 
   function viewAll() {
     activate('matches');
@@ -559,9 +501,11 @@ export function OpggProfile({ roomId, player, headers }) {
       {tabs.map(({ id }) => (
         <div key={id} id={`${tabId}-${id}-panel`} role="tabpanel" className="opgg-panel" aria-labelledby={`${tabId}-${id}`} hidden={active !== id} tabIndex={0}>
           {id === 'overview' && <Dashboard overview={overview} recent={recent} endpoint={endpoint} headers={headers} onViewAll={viewAll} />}
+          {id === 'champions' && champions.data && champions.error && <SectionState {...champions} />}
           {id === 'champions' && visited.has(id) && (champions.data
             ? <OpggChampions data={champions.data} matches={recent.data?.matches} endpoint={endpoint} headers={headers} />
             : <SectionState {...champions} message="Consultando os campeões…" />)}
+          {id === 'matches' && recent.data && recent.error && <SectionState {...recent} />}
           {id === 'matches' && visited.has(id) && (recent.data
             ? <Matches data={recent.data} endpoint={endpoint} headers={headers} />
             : <SectionState {...recent} message="Consultando as partidas…" />)}

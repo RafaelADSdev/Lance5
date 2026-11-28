@@ -369,7 +369,8 @@ export function Auction({ room, clockOffset = 0, viewer, token, sessionToken, on
         <TeamsBoard room={room} find={find} onTeams={onTeams} />
         <Results room={room} find={find} />
       </aside>
-      {profile && <ProfileDialog roomId={room.id} player={profile} token={token} sessionToken={sessionToken} onClose={() => setProfile(null)} />}
+      {profile && <ProfileDialog roomId={room.id} player={profile} token={token} sessionToken={sessionToken}
+        canRefresh={viewer.role !== 'spectator'} onClose={() => setProfile(null)} />}
     </div>
   );
 }

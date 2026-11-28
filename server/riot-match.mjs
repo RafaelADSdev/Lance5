@@ -191,27 +191,34 @@ function normalizeTimeline(data, match, assets) {
   const frames = data.info.frames;
   const lane = laneAt15(data, match);
   if (!frames.some((frame) => Array.isArray(frame?.events))) {
-    return lane ? { laneAt15: lane } : undefined;
+    return lane ? { timeline: { laneAt15: lane } } : undefined;
   }
-  const itemEvents = [];
+  const itemsByParticipant = new Map(match.participants
+    .filter((person) => positiveId(person.participantId) && timelineIncludes(data, person))
+    .map((person) => [person.participantId, []]));
   const skillEvents = [];
   const events = frames.flatMap((frame) => list(frame?.events))
-    .filter((event) => event?.participantId === match.target.participantId && counter(event.timestamp))
+    .filter((event) => itemsByParticipant.has(event?.participantId) && counter(event.timestamp))
     .sort((a, b) => a.timestamp - b.timestamp);
   for (const event of events) {
     const timeMs = event.timestamp;
+    const itemEvents = itemsByParticipant.get(event.participantId);
     const type = Object.hasOwn(ITEM_EVENT_TYPES, event.type) ? ITEM_EVENT_TYPES[event.type] : undefined;
     if (type === 'undo' && counter(event.beforeId) && counter(event.afterId)) {
       itemEvents.push({ timeMs, type, beforeId: event.beforeId, afterId: event.afterId });
     } else if (type && type !== 'undo' && positiveId(event.itemId)) {
       itemEvents.push({ timeMs, type, itemId: event.itemId, item: assets?.items?.get(event.itemId) });
     }
-    if (event.type === 'SKILL_LEVEL_UP' && event.levelUpType === 'NORMAL' && positiveId(event.skillSlot)) {
+    if (event.participantId === match.target.participantId
+      && event.type === 'SKILL_LEVEL_UP' && event.levelUpType === 'NORMAL' && positiveId(event.skillSlot)) {
       const slot = SPELL_SLOTS[event.skillSlot - 1];
       if (slot) skillEvents.push({ timeMs, slot });
     }
   }
-  return { itemEvents, skillEvents, laneAt15: lane };
+  return {
+    timeline: { itemEvents: itemsByParticipant.get(match.target.participantId), skillEvents, laneAt15: lane },
+    itemsByParticipant,
+  };
 }
 
 export function createRiotMatchEnricher({ apiKey, fetcher = fetch, getAssets = cachedMatchAssets } = {}) {
@@ -264,10 +271,10 @@ export function createRiotMatchEnricher({ apiKey, fetcher = fetch, getAssets = c
     const confirmed = await findMatch(base, parsed, expected, signal);
     if (!confirmed) return undefined;
     const assets = getAssets();
-    let timeline;
+    let matchEvents;
     try {
       const raw = await get(MATCHES + '/' + confirmed.id + '/timeline', signal);
-      timeline = normalizeTimeline(raw, confirmed, assets);
+      matchEvents = normalizeTimeline(raw, confirmed, assets);
     } catch {
       // A verified scoreboard remains useful if the optional timeline is unavailable.
     }
@@ -278,10 +285,14 @@ export function createRiotMatchEnricher({ apiKey, fetcher = fetch, getAssets = c
       if (participants.has(key)) {
         participants.set(key, undefined);
       } else {
-        participants.set(key, { championId: person.championId, stats: participantStats(person, assets) });
+        const stats = participantStats(person, assets);
+        if (person !== confirmed.target) {
+          stats.itemEvents = matchEvents?.itemsByParticipant?.get(person.participantId);
+        }
+        participants.set(key, { championId: person.championId, stats });
       }
     }
-    return { id: confirmed.id, participants, timeline };
+    return { id: confirmed.id, participants, timeline: matchEvents?.timeline };
   }
 
   return async function enrichRiotMatch(riotId, data) {

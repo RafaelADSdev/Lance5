@@ -26,6 +26,7 @@
   --body: "Manrope", system-ui, sans-serif;
   --mono: ui-monospace, monospace;
   --radius: 4px;
+  --motion-out: cubic-bezier(.2, .7, .25, 1);
   --frame: 1240px;
   --gutter: clamp(14px, 3.5vw, 42px);
   font-family: var(--body);
@@ -192,7 +193,7 @@ h1, h2, h3, p { margin: 0; }
 .form-error { color: var(--danger); font-size: 13px; }
 .clipboard-field { position: fixed; top: 0; left: -200vw; }
 
-@media (max-width: 850px) {
+@media (max-width: 960px) {
   .top-inner { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 0; min-height: 60px; }
   .brand, .top-actions { margin-block: 9px; }
   .top-actions { grid-column: 2; grid-row: 1; }
@@ -223,6 +224,51 @@ h1, h2, h3, p { margin: 0; }
   .top-actions .icon-button { min-width: 34px; }
   .top-nav button { gap: 5px; font-size: 12px; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes surface-enter {
+    from { opacity: .65; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes nav-underline {
+    from { transform: scaleX(.45); opacity: .55; }
+    to { transform: scaleX(1); opacity: 1; }
+  }
+
+  @keyframes backdrop-enter {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  body:not(:has(:focus-visible)) :is(.room-portal__hero, .room-portal__column, .auth-main, .room-lobby, .roster-players, .roster-teams-section, .auction-welcome) {
+    animation: surface-enter 210ms var(--motion-out);
+  }
+
+  body:not(:has(:focus-visible)) :is(.auction-stage__showcase, .room-menu[open] > .room-dropdown, .opgg-panel:not([hidden]), .opgg-fold[open] > .opgg-game-extra) {
+    animation: surface-enter 155ms var(--motion-out);
+  }
+
+  .top-nav .selected:not(:focus-visible)::after,
+  .room-portal__tabs > button[aria-selected="true"]:not(:focus-visible)::after {
+    animation: nav-underline 180ms var(--motion-out);
+  }
+
+  :is(.roster-dialog, .shell-dialog)[open]:not(:has(:focus-visible)) {
+    animation: surface-enter 185ms var(--motion-out);
+  }
+
+  :is(.roster-dialog, .shell-dialog)[open]:not(:has(:focus-visible))::backdrop {
+    animation: backdrop-enter 160ms var(--motion-out);
+  }
+
+  :is(.button, .roster-button, .auth-submit, .room-portal__submit):not(:disabled):active { transform: translateY(1px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -153,6 +153,9 @@ test('normalizes a verified BR match using one timeout and only actual timeline 
   assert.deepEqual(match.player.vision, { visionScore: 18, wardsPlaced: 10, wardsKilled: 2, controlWardsBought: 3, controlWardsPlaced: 2 });
   assert.deepEqual(match.teams[0].players[0], match.player);
   assert.deepEqual(match.teams[1].players[0].spellCasts, { R: 88 });
+  assert.deepEqual(match.teams[1].players[0].itemEvents, [
+    { timeMs: 30_000, type: 'buy', itemId: 9999, item: undefined },
+  ]);
   assert.deepEqual(match.timeline.itemEvents, [
     { timeMs: 25_000, type: 'buy', itemId: 1056, item: ASSET },
     { timeMs: 200_000, type: 'sell', itemId: 1056, item: ASSET },

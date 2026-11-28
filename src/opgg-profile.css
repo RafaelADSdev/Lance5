@@ -1,8 +1,8 @@
 .opgg-profile {
   --opgg-surface: var(--surface);
   --opgg-surface-raised: var(--surface-deep);
-  --opgg-win: #79e0ad;
-  --opgg-loss: var(--danger);
+  --opgg-win: #146a49;
+  --opgg-loss: #a12e42;
   min-width: 0;
   color: var(--text);
   font-size: 0.875rem;
@@ -12,10 +12,10 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
-  padding: 4px;
+  padding: 4px 5px;
   border: 1px solid var(--border);
   border-radius: 7px;
-  background: var(--opgg-surface-raised);
+  background: var(--opgg-surface);
 }
 
 .opgg-tabs button {
@@ -26,20 +26,22 @@
   min-width: 0;
   min-height: 43px;
   border: 1px solid transparent;
+  border-block-end: 2px solid transparent;
   border-radius: var(--radius);
   padding: 6px;
   background: transparent;
   color: var(--muted);
-  font-size: 0.825rem;
+  font-size: .84rem;
   font-weight: 800;
 }
 
-.opgg-tabs button:hover { background: var(--opgg-surface); color: var(--text); }
-.opgg-tabs button[aria-selected="true"] { border-color: var(--accent-border); background: var(--accent-surface); color: var(--accent-bright); }
+.opgg-tabs button:hover { background: var(--surface-deep); color: var(--accent-bright); }
+.opgg-tabs button[aria-selected="true"] { border-color: var(--accent-border); border-block-end-color: var(--accent); background: var(--accent-surface); color: var(--accent-bright); }
 .opgg-tabs button svg { flex: none; }
 
 .opgg-panel { min-width: 0; padding-top: 14px; }
 .opgg-panel[hidden] { display: none; }
+.opgg-panel > .opgg-state + * { margin-top: 10px; }
 .opgg-panel:focus-visible, .opgg-fold summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .opgg-section { display: grid; min-width: 0; gap: 12px; }
 
@@ -49,8 +51,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px 18px;
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 12px;
 }
 
 .opgg-overview-meta > .opgg-metrics { display: flex; flex-wrap: wrap; gap: 9px 25px; }
@@ -70,8 +70,8 @@
   padding: 16px;
   border: 1px solid var(--border);
   border-block-start: 2px solid var(--accent);
-  border-radius: var(--radius);
-  background: var(--opgg-surface-raised);
+  border-radius: 6px;
+  background: linear-gradient(155deg, var(--accent-surface), var(--opgg-surface) 46%);
 }
 
 .opgg-ranked-card h3, .opgg-section h3 {
@@ -88,7 +88,7 @@
 .opgg-section h3 > span { color: var(--muted); font: 800 .78rem var(--body); }
 
 .opgg-ranked-card__rank { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
-.opgg-ranked-card__rank > strong { color: var(--accent); font: 750 2.2rem/1.03 var(--display); }
+.opgg-ranked-card__rank > strong { color: var(--accent-bright); font: 800 2.35rem/1.03 var(--display); }
 .opgg-ranked-card__rank > span { color: var(--muted); font: 700 .75rem var(--mono); }
 .opgg-ranked-card__rate { display: grid; gap: 5px; color: var(--muted); font-size: .75rem; }
 .opgg-ranked-card__rate > span { display: flex; justify-content: space-between; gap: 6px; }
@@ -118,22 +118,12 @@
 .opgg-table tbody th { font-weight: 800; }
 .opgg-table td small { display: block; color: var(--muted); }
 
-.opgg-ladder {
-  min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--opgg-surface);
-}
-
 .opgg-fold { min-width: 0; }
 .opgg-fold > summary { min-width: 0; cursor: pointer; list-style: none; }
 .opgg-fold > summary::-webkit-details-marker { display: none; }
 .opgg-fold > summary:hover { background: var(--opgg-surface-raised); }
-.opgg-caret { color: var(--muted); align-self: center; transition: transform 160ms ease; }
+.opgg-caret { color: var(--muted); align-self: center; transition: transform 150ms var(--motion-out); }
 .opgg-fold[open] > summary > .opgg-caret, .opgg-fold[open] > summary .opgg-game-expand > .opgg-caret { color: var(--accent); transform: rotate(180deg); }
-.opgg-ladder summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px; font-weight: 800; }
-.opgg-ladder summary > span { display: flex; align-items: center; gap: 7px; }
-.opgg-ladder .opgg-table-scroll { border: 0; border-radius: 0; }
 .opgg-identity { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .opgg-identity > img { flex: none; width: 30px; height: 30px; border-radius: 4px; border: 1px solid var(--border); }
 .opgg-art-empty { display: grid; flex: none; place-items: center; color: var(--quiet); }
@@ -150,7 +140,7 @@
 
 .opgg-dashboard {
   display: grid;
-  grid-template-columns: minmax(245px, 1fr) minmax(0, 3fr);
+  grid-template-columns: minmax(235px, 1fr) minmax(0, 3fr);
   grid-template-areas: "rank feed" "champions feed" "seasons seasons";
   grid-template-rows: auto 1fr auto;
   align-items: start;
@@ -158,12 +148,12 @@
 }
 
 .opgg-dashboard__aside { grid-area: rank; display: grid; min-width: 0; gap: 10px; }
-.opgg-dashboard__aside .opgg-ranked { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.opgg-dashboard__feed { grid-area: feed; min-width: 0; }
+.opgg-dashboard__aside .opgg-ranked { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+.opgg-dashboard__feed { grid-area: feed; display: grid; min-width: 0; gap: 10px; }
 .opgg-dashboard__champions { grid-area: champions; min-width: 0; }
-.opgg-dashboard__seasons { grid-area: seasons; min-width: 0; }
+.opgg-dashboard__seasons { grid-area: seasons; min-width: 0; border-block-start: 1px solid var(--border); padding-block-start: 16px; }
 
-.opgg-overview-meta, .opgg-progression, .opgg-recent-champs {
+.opgg-overview-meta, .opgg-recent-champs {
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -171,20 +161,6 @@
 }
 
 .opgg-overview-meta > .opgg-metrics { gap: 8px 14px; }
-.opgg-progression { display: grid; min-width: 0; gap: 8px; }
-.opgg-progression__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; font-size: .75rem; }
-.opgg-progression__head span { color: var(--accent-bright); }
-.opgg-progression__chart {
-  position: relative;
-  min-height: 86px;
-  isolation: isolate;
-  border-bottom: 1px solid var(--line-strong);
-  background: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px 25%);
-}
-.opgg-progression__chart > div { position: absolute; inset: 0; }
-.opgg-progression__fill { background: linear-gradient(rgb(111 172 255 / 37%), rgb(111 172 255 / 3%)); }
-.opgg-progression__line { background: var(--accent-bright); }
-.opgg-progression__dates { display: flex; justify-content: space-between; gap: 5px; color: var(--muted); font-size: .66rem; }
 .opgg-recent-champs ul { display: grid; gap: 5px; list-style: none; margin: 0; padding: 0; }
 .opgg-recent-champs li {
   display: grid;
@@ -205,7 +181,7 @@
   padding: 18px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: radial-gradient(ellipse at 5% 0%, #203858, transparent 72%), var(--opgg-surface);
+  background: linear-gradient(135deg, var(--accent-surface), var(--opgg-surface) 67%);
 }
 
 .opgg-match-heading__title, .opgg-match-heading__body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
@@ -227,24 +203,25 @@
 .opgg-match-filters select { max-width: 100%; min-height: 36px; padding: 3px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; }
 .opgg-match-filters select:focus-visible { outline: 2px solid var(--accent); }
 .opgg-match-day { display: grid; min-width: 0; gap: 5px; }
-.opgg-match-day h4 { margin: 0; color: var(--muted); font-size: .75rem; line-height: 1.35; }
+.opgg-match-day h4 { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--muted); font-size: .75rem; line-height: 1.35; }
+.opgg-match-day h4::after { height: 1px; flex: auto; background: var(--border); content: ''; }
 .opgg-match-table { min-width: 0; border: 1px solid var(--border); border-radius: 7px; overflow: clip; background: var(--opgg-surface); }
 .opgg-match-more { justify-self: start; min-height: 40px; }
 .opgg-match-list { display: grid; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .opgg-game + .opgg-game { border-top: 1px solid var(--border); }
-.opgg-game[data-result="opgg-win"] { --match-edge: #79e0ad; --match-tint: rgb(30 96 69 / 19%); }
-.opgg-game[data-result="opgg-loss"] { --match-edge: #ffa7ad; --match-tint: rgb(136 52 70 / 19%); }
+.opgg-game[data-result="opgg-win"] { --match-edge: #2d996e; --match-tint: #eff8f3; }
+.opgg-game[data-result="opgg-loss"] { --match-edge: #c85166; --match-tint: #fff1f3; }
 .opgg-game__row {
   display: grid;
-  grid-template-columns: minmax(100px, 1.15fr) minmax(90px, .9fr) minmax(65px, .58fr) minmax(75px, .85fr) minmax(62px, .52fr) minmax(72px, .58fr) 24px;
-  grid-template-areas: "champion context kda build score result expand";
+  grid-template-columns: minmax(100px, 1.15fr) minmax(90px, .9fr) minmax(65px, .58fr) minmax(172px, 1fr) minmax(76px, .55fr) 24px;
+  grid-template-areas: "champion context kda build result expand";
   min-width: 0;
   min-height: 66px;
   align-items: center;
   gap: 9px;
-  border-inline-start: 2px solid var(--match-edge, var(--border));
-  padding: 9px 10px;
-  background: linear-gradient(90deg, var(--match-tint, transparent), transparent 65%);
+  border-inline-start: 3px solid var(--match-edge, var(--border));
+  padding: 9px 11px;
+  background: linear-gradient(90deg, var(--match-tint, transparent), transparent 70%);
 }
 .opgg-game > .opgg-fold > .opgg-game__row:focus-visible { outline-offset: -2px; }
 .opgg-game > .opgg-fold[open] > .opgg-game__row { background: var(--accent-surface); }
@@ -261,17 +238,17 @@
 .opgg-game-portrait img { width: 100%; height: 100%; }
 .opgg-game-portrait .opgg-art-empty { height: 100%; }
 .opgg-game-champion .opgg-played strong { font-size: .86rem; font-weight: 800; line-height: 1.2; }
-.opgg-game-context, .opgg-game-kda, .opgg-game-score { display: grid; align-content: center; gap: 2px; min-width: 0; line-height: 1.3; }
+.opgg-game-context, .opgg-game-kda { display: grid; align-content: center; gap: 2px; min-width: 0; line-height: 1.3; }
 .opgg-game-context { grid-area: context; color: var(--text); font-size: .74rem; font-weight: 750; overflow-wrap: anywhere; }
 .opgg-game-kda { grid-area: kda; }
-.opgg-game-kda .opgg-scoreline, .opgg-game-score strong { font: 750 .8rem/1.25 var(--mono); }
-.opgg-game-kda small, .opgg-game-score small { color: var(--muted); font-size: .67rem; }
+.opgg-game-kda .opgg-scoreline { font: 750 .8rem/1.25 var(--mono); }
+.opgg-game-kda small { color: var(--muted); font-size: .67rem; }
 .opgg-game-duration { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; color: var(--muted); font: 650 .68rem var(--mono); }
 .opgg-game-duration svg { flex: none; }
-.opgg-game-build { grid-area: build; display: grid; grid-template-columns: repeat(4, 1fr); width: fit-content; gap: 2px; }
-.opgg-game-build img { display: block; width: 21px; height: 21px; border: 1px solid var(--border); border-radius: 3px; }
-.opgg-game-score { grid-area: score; color: var(--accent-bright); }
-.opgg-game-score abbr { font-size: .65rem; text-decoration: none; }
+.opgg-game-build { grid-area: build; display: flex; flex-wrap: wrap; width: fit-content; gap: 3px; }
+.opgg-game-build img { display: block; width: 22px; height: 22px; border: 1px solid var(--border); border-radius: 4px; }
+
+
 .opgg-game-result { grid-area: result; min-width: 0; }
 .opgg-game-expand { grid-area: expand; display: grid; width: 24px; height: 27px; place-items: center; border: 1px solid var(--border); border-radius: var(--radius); background: var(--opgg-surface); }
 .opgg-game__row:hover .opgg-game-expand, .opgg-fold[open] .opgg-game__row .opgg-game-expand { border-color: var(--accent-border); }
@@ -291,8 +268,8 @@
   line-height: 1.2;
 }
 .opgg-result-badge::before { width: 5px; height: 5px; flex: none; border-radius: 50%; background: currentColor; content: ''; }
-.opgg-result-badge.opgg-win { --opgg-result-edge: #3b705c; --opgg-result-surface: #19372f; }
-.opgg-result-badge.opgg-loss { --opgg-result-edge: #794956; --opgg-result-surface: #3c2735; }
+.opgg-result-badge.opgg-win { --opgg-result-edge: #b8ddc7; --opgg-result-surface: #ecf8f0; }
+.opgg-result-badge.opgg-loss { --opgg-result-edge: #ecbec8; --opgg-result-surface: #fff0f3; }
 .opgg-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .opgg-game-extra { display: grid; min-width: 0; gap: 10px; border-top: 1px solid var(--border); padding: 14px; background: var(--opgg-surface-raised); }
@@ -327,12 +304,11 @@
 @container match-feed (max-width: 615px) {
   .opgg-game__row {
     grid-template-columns: minmax(0, 1fr) minmax(65px, .65fr) auto 24px;
-    grid-template-areas: "champion kda result expand" "context build build score";
+    grid-template-areas: "champion kda result expand" "context build build build";
     gap: 7px;
   }
-  .opgg-game-score { justify-self: end; }
-  .opgg-game-score small { display: none; }
-  .opgg-game-build { display: flex; flex-wrap: wrap; }
+
+
 }
 
 @container match-feed (max-width: 370px) {
@@ -344,13 +320,14 @@
   .opgg-match-record dt { font-size: .65rem; }
   .opgg-game__row {
     grid-template-columns: minmax(0, 1fr) auto auto 22px;
-    grid-template-areas: "champion champion result expand" "context kda score score" "build build build build";
+    grid-template-areas: "champion champion result expand" "context kda kda kda" "build build build build";
     gap: 7px 6px;
     padding-inline: 8px;
   }
   .opgg-game-champion { gap: 6px; }
   .opgg-game-portrait { width: 34px; height: 34px; }
   .opgg-game-champion .opgg-played strong { font-size: .8rem; }
+  .opgg-game-kda { justify-self: end; }
   .opgg-game-kda .opgg-scoreline { font-size: .73rem; }
   .opgg-game-build:empty { display: none; }
   .opgg-game-expand { width: 22px; }

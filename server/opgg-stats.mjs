@@ -25,10 +25,10 @@ const LEGACY_SEASON = SUMMONER + '.most_champions';
 const HISTORY = 'data.game_history[]';
 const DETAIL = 'data.game_detail';
 const RANK_FIELDS = '{tier,division,lp}';
-const SEASON_RANK_FIELDS = '{tier,division,lp,win,lose,created_at,elo}';
+const SEASON_RANK_FIELDS = '{tier,division,lp,win,lose,created_at}';
 const MATCH_FIELDS = '{created_at,game_length_second,game_map,game_type,id}';
 const PLAYER_FIELDS = '{champion_id,champion_name,items[],items_names[],position,role_bound_item,spells[],team_key}';
-const PLAYER_STATS_FIELDS = '{assist,champion_level,death,gold_earned,kill,largest_critical_strike,largest_killing_spree,largest_multi_kill,minion_kill,neutral_minion_kill,neutral_minion_kill_enemy_jungle,neutral_minion_kill_team_jungle,op_score,op_score_rank,result,time_ccing_others,total_damage_dealt_to_champions,total_damage_taken,total_heal,vision_wards_bought_in_game,ward_place}';
+const PLAYER_STATS_FIELDS = '{assist,champion_level,death,gold_earned,kill,largest_critical_strike,largest_killing_spree,largest_multi_kill,minion_kill,neutral_minion_kill,neutral_minion_kill_enemy_jungle,neutral_minion_kill_team_jungle,result,time_ccing_others,total_damage_dealt_to_champions,total_damage_taken,total_heal,vision_wards_bought_in_game,ward_place}';
 
 const OVERVIEW = [
   SUMMONER + '.{game_name,tagline,level,updated_at,profile_image_url}',
@@ -43,8 +43,6 @@ const OVERVIEW = [
   SUMMONER + '.previous_season_tiers[].rank_entries[].game_type',
   SUMMONER + '.previous_season_tiers[].rank_entries[].rank_info.' + SEASON_RANK_FIELDS,
   SUMMONER + '.previous_season_tiers[].rank_entries[].high_rank_info.' + SEASON_RANK_FIELDS,
-  SUMMONER + '.lp_histories[].{created_at,elo_point}',
-  SUMMONER + '.lp_histories[].tier_info.' + RANK_FIELDS,
 ];
 
 const CHAMPION_DETAILS = {
@@ -54,7 +52,6 @@ const CHAMPION_DETAILS = {
   laneLead: 'lane_lead',
   laneScore: 'lane_score',
   laneScoreCount: 'lane_score_count',
-  opScoreRank: 'op_score_rank',
   wardsDestroyed: 'ward_kill',
   doubleKillGames: 'double_kill_play',
   tripleKillGames: 'triple_kill_play',
@@ -93,12 +90,12 @@ const CHAMPIONS = [
   SEASON + '.my_champion_stats[].{champion_name,game_second,id,lose,play,win}',
   SEASON + '.my_champion_stats[].basic.{' + [
     'ace', 'assist', 'cs', 'damage_to_champion', 'death', 'double_kill', 'gold', 'kill',
-    'mvp', 'op_score', 'penta_kill', 'quadra_kill', 'triple_kill', 'vision_score', 'vision_ward', 'ward_placed',
+    'mvp', 'penta_kill', 'quadra_kill', 'triple_kill', 'vision_score', 'vision_ward', 'ward_placed',
     ...Object.values(CHAMPION_DETAILS),
   ].join(',') + '}',
   SEASON + '.my_champion_stats[].extend.{' + Object.values(CHAMPION_EXTENDED).join(',') + '}',
   LEGACY_SEASON + '.{game_type,lose,play,season_id,win,year}',
-  LEGACY_SEASON + '.champion_stats[].{assist,champion_name,damage_dealt_to_champions,damage_taken,death,double_kill,game_length_second,gold_earned,id,kill,lose,minion_kill,neutral_minion_kill,op_score,penta_kill,play,quadra_kill,triple_kill,vision_wards_bought_in_game,win}',
+  LEGACY_SEASON + '.champion_stats[].{assist,champion_name,damage_dealt_to_champions,damage_taken,death,double_kill,game_length_second,gold_earned,id,kill,lose,minion_kill,neutral_minion_kill,penta_kill,play,quadra_kill,triple_kill,vision_wards_bought_in_game,win}',
 ];
 
 const MATCHES = [
@@ -108,7 +105,6 @@ const MATCHES = [
   HISTORY + '.participants[].summoner.{game_name,tagline}',
   HISTORY + '.participants[].rune.{primary_page_id,primary_rune_id,secondary_page_id}',
   HISTORY + '.participants[].stats.' + PLAYER_STATS_FIELDS,
-  HISTORY + '.participants[].stats.op_score_timeline[].{score,second}',
 ];
 
 const MATCH = [
@@ -170,7 +166,6 @@ function seasonRank(raw) {
     ...normalizeRank(raw),
     ...outcome(count(raw.win), count(raw.lose)),
     date: date(raw.created_at),
-    elo: number(raw.elo),
   };
 }
 
@@ -202,15 +197,10 @@ function normalizeOverview(summoner) {
       peak: seasonRank(entry.high_rank_info),
     })).filter((entry) => entry.queue && (entry.end || entry.peak)),
   })).filter((season) => season.id !== undefined && season.entries.length);
-  const lpHistory = list(summoner.lp_histories).map((entry) => ({
-    date: date(entry.created_at),
-    ...normalizeRank(entry.tier_info),
-    elo: number(entry.elo_point),
-  })).filter((entry) => entry.date);
   const ladder = summoner.ladder_rank
     ? { rank: count(summoner.ladder_rank.rank), total: count(summoner.ladder_rank.total) }
     : undefined;
-  return { ranked, seasons, lpHistory, ladder, currentSeason: count(high?.season_id) };
+  return { ranked, seasons, ladder, currentSeason: count(high?.season_id) };
 }
 
 async function assetJson(url) {
@@ -314,7 +304,6 @@ function championEntry(entry, catalog) {
   const laneCs = count(basic?.cs ?? entry.minion_kill);
   const jungleCs = count(extend?.neutral_cs ?? entry.neutral_minion_kill);
   const results = outcome(count(entry.win), count(entry.lose), count(entry.play));
-  const score = number(basic?.op_score ?? entry.op_score);
   return {
     id,
     name: text(entry.champion_name),
@@ -334,7 +323,6 @@ function championEntry(entry, catalog) {
     vision: count(basic?.vision_score),
     wards: count(basic?.ward_placed),
     boughtWards: count(basic?.vision_ward ?? entry.vision_wards_bought_in_game),
-    opScore: score !== undefined && results.games > 0 ? rounded(score / results.games) : undefined,
     mvp: count(basic?.mvp),
     ace: count(basic?.ace),
     doubleKills: count(basic?.double_kill ?? entry.double_kill),
@@ -421,11 +409,6 @@ function normalizeParticipant(source, catalog, target) {
     largestCrit: count(stats?.largest_critical_strike),
     largestKillingSpree: count(stats?.largest_killing_spree),
     largestMultiKill: count(stats?.largest_multi_kill),
-    opScore: number(stats?.op_score),
-    opScoreRank: count(stats?.op_score_rank),
-    opScoreTimeline: Array.isArray(stats?.op_score_timeline) ? list(stats.op_score_timeline)
-      .map((entry) => ({ score: number(entry.score), second: count(entry.second) }))
-      .filter((entry) => entry.score !== undefined && entry.second !== undefined) : undefined,
     items: indexedAssets(source.items, source.items_names, catalog.items),
     roleBoundItem,
     roleBoundItemAsset: catalog.items.get(roleBoundItem),
