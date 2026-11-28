@@ -467,6 +467,7 @@
   .roster-table__actions > div { gap: 3px; }
   .roster-table__actions .roster-icon-button { width: 29px; }
   .roster-table .roster-avatar { width: 27px; height: 27px; }
+  .roster-table .roster-person__name > strong { white-space: normal; overflow-wrap: anywhere; }
   .roster-table .roster-lane { gap: 3px; padding-inline: 4px; }
 }
 
