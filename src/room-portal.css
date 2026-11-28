@@ -114,7 +114,7 @@
   list-style: none;
 }
 
-.room-portal__rules li { display: grid; min-width: 0; align-content: start; gap: 3px; text-shadow: 0 2px 9px #050a12; }
+.room-portal__rules li { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; align-content: start; gap: 3px; text-shadow: 0 2px 9px #050a12; }
 .room-portal__rules li + li { border-left: 1px solid #b3c1d430; padding-left: 11px; }
 .room-portal__rules svg { margin-bottom: 4px; color: var(--portal-gold); }
 .room-portal__rules strong { color: var(--portal-frost); font: 700 24px/.96 var(--display); text-transform: uppercase; }
@@ -285,7 +285,9 @@
 }
 
 @media (max-width: 410px) {
+  .room-portal--invite .room-portal__top { flex-wrap: wrap; padding-block: 9px; }
   .room-portal__home { padding-inline: 6px; font-size: .7rem; }
+  .room-portal__rules strong { overflow-wrap: anywhere; }
   .room-portal__tabs > button { font-size: .74rem; }
   .room-portal__tabs > button > svg, .room-portal__input-wrap > svg { display: none; }
 }

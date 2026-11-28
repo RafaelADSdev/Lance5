@@ -51,38 +51,46 @@ function PasswordField({ creating, disabled, autoFocus = false }) {
   );
 }
 
-function RegistrationFields({ disabled, creating = false }) {
+function RegistrationFields({ disabled, creating = false, quickInvite = false }) {
   const [lane, setLane] = useState('');
   const [fill, setFill] = useState(false);
+  const requiresRiotId = creating || quickInvite;
+  const nickField = (
+    <label className="room-portal__field">
+      <span>Seu nick</span>
+      <input name="nick" placeholder={creating ? 'Nick no jogo' : 'Nick do jogador'} autoComplete="nickname" maxLength={32} required />
+    </label>
+  );
 
   return (
     <fieldset className="room-portal__registration" disabled={disabled}>
-      <legend>Seu cadastro</legend>
+      {!quickInvite && <legend>Seu cadastro</legend>}
       {creating && <p className="room-portal__registration-note">Você entra como organizador e já aparece na lista de jogadores.</p>}
-      <div className="room-portal__row">
-        <label className="room-portal__field">
-          <span>Seu nick</span>
-          <input name="nick" placeholder={creating ? 'Nick no jogo' : 'Nick do jogador'} autoComplete="nickname" maxLength={32} required />
-        </label>
-        <label className="room-portal__field">
-          <span>Lane principal</span>
-          <LaneSelect value={lane} onChange={(event) => setLane(event.target.value)} placeholder="Selecione" />
-        </label>
-      </div>
-      <label className="room-portal__fill">
-        <input name="fill" type="checkbox" checked={lane === 'fill' || fill} disabled={lane === 'fill'} onChange={(event) => setFill(event.target.checked)} />
-        <span>Aceita Fill</span>
-      </label>
+      {quickInvite ? nickField : (
+        <>
+          <div className="room-portal__row">
+            {nickField}
+            <label className="room-portal__field">
+              <span>Lane principal</span>
+              <LaneSelect value={lane} onChange={(event) => setLane(event.target.value)} placeholder="Selecione" />
+            </label>
+          </div>
+          <label className="room-portal__fill">
+            <input name="fill" type="checkbox" checked={lane === 'fill' || fill} disabled={lane === 'fill'} onChange={(event) => setFill(event.target.checked)} />
+            <span>Aceita Fill</span>
+          </label>
+        </>
+      )}
       <label className="room-portal__field">
-        <span>Riot ID {!creating && <small>Opcional</small>}</span>
+        <span>Riot ID {!requiresRiotId && <small>Opcional</small>}</span>
         <input name="riotId" placeholder="Nome#TAG" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={50}
-          required={creating} pattern={creating ? '[^#]+#[^#]+' : undefined} title={creating ? 'Use o formato Nome#TAG' : undefined} />
+          required={requiresRiotId} pattern={requiresRiotId ? '[^#]+#[^#]+' : undefined} title={requiresRiotId ? 'Use o formato Nome#TAG' : undefined} />
       </label>
     </fieldset>
   );
 }
 
-function PortalForm({ mode, roomId, disabled, error, onSubmit, busy, spectatorAllowed, onCodeChange }) {
+function PortalForm({ mode, roomId, quickInvite, disabled, error, onSubmit, busy, spectatorAllowed, onCodeChange }) {
   const creating = mode === 'create';
   return (
     <form className="room-portal__form" onSubmit={onSubmit} aria-busy={busy || undefined}>
@@ -94,22 +102,20 @@ function PortalForm({ mode, roomId, disabled, error, onSubmit, busy, spectatorAl
           </label>
           <PasswordField creating disabled={disabled} />
         </>
-      ) : (
-        <>
-          <div className="room-portal__row">
-            <label className="room-portal__field">
-              <span>Código da sala</span>
-              <span className="room-portal__input-wrap room-portal__code">
-                <Hash size={16} aria-hidden="true" />
-                <input name="roomId" placeholder="QR7K3M5X" defaultValue={roomId || ''} readOnly={Boolean(roomId)} required pattern={roomCodePattern}
-                  maxLength={8} autoComplete="off" autoCapitalize="characters" spellCheck={false} disabled={disabled} onChange={onCodeChange} />
-              </span>
-            </label>
-            <PasswordField disabled={disabled} autoFocus={Boolean(roomId)} />
-          </div>
-        </>
+      ) : !quickInvite && (
+        <div className="room-portal__row">
+          <label className="room-portal__field">
+            <span>Código da sala</span>
+            <span className="room-portal__input-wrap room-portal__code">
+              <Hash size={16} aria-hidden="true" />
+              <input name="roomId" placeholder="QR7K3M5X" defaultValue={roomId || ''} readOnly={Boolean(roomId)} required pattern={roomCodePattern}
+                maxLength={8} autoComplete="off" autoCapitalize="characters" spellCheck={false} disabled={disabled} onChange={onCodeChange} />
+            </span>
+          </label>
+          <PasswordField disabled={disabled} autoFocus={Boolean(roomId)} />
+        </div>
       )}
-      <RegistrationFields disabled={disabled} creating={creating} />
+      <RegistrationFields disabled={disabled} creating={creating} quickInvite={quickInvite} />
       {error && <p className="room-portal__error" role="alert"><CircleAlert size={17} aria-hidden="true" /> {error}</p>}
       <button className="button primary room-portal__submit" type="submit" disabled={disabled}>
         {busy ? (creating ? 'Criando sala…' : 'Entrando…') : (creating ? 'Criar sala' : 'Entrar na sala')}
@@ -143,7 +149,7 @@ function RecentRooms({ rooms, onOpen, busy }) {
   );
 }
 
-export function RoomPortal({ roomId, rooms = [], onCreate, onJoin, onOpen, onHome, onLegacy, initialTab = 'create', error }) {
+export function RoomPortal({ roomId, quickInvite = false, rooms = [], onCreate, onJoin, onOpen, onHome, onLegacy, initialTab = 'create', error }) {
   const [selected, setSelected] = useState(initialTab);
   const [busy, setBusy] = useState('');
   const [issue, setIssue] = useState('');
@@ -164,7 +170,7 @@ export function RoomPortal({ roomId, rooms = [], onCreate, onJoin, onOpen, onHom
     setSelected(initialTab);
     setIssue('');
     setSpectatorAllowed(false);
-  }, [initialTab, roomId]);
+  }, [initialTab, roomId, quickInvite]);
 
   function select(next) {
     if (busy) return;
@@ -190,6 +196,7 @@ export function RoomPortal({ roomId, rooms = [], onCreate, onJoin, onOpen, onHom
     } catch (reason) {
       setIssue(reason?.message || 'Não foi possível abrir a sala. Tente novamente.');
       if (reason?.code === 'ROOM_REGISTRATION_CLOSED') setSpectatorAllowed(true);
+      if (reason?.code === 'ROOM_LINK_INVALID') setSpectatorAllowed(false);
     } finally {
       setBusy('');
     }
@@ -203,18 +210,24 @@ export function RoomPortal({ roomId, rooms = [], onCreate, onJoin, onOpen, onHom
     const selectedRoom = roomId || data.get('roomId')?.trim().toUpperCase();
 
     if (event.nativeEvent.submitter?.value === 'spectator' && spectatorAllowed) {
-      if (!password || !validRoomCode.test(selectedRoom ?? '')) {
+      if (!quickInvite && (!password || !validRoomCode.test(selectedRoom ?? ''))) {
         setIssue('Informe o código e a senha da sala.');
         return;
       }
-      void run('form', () => onJoin({ roomId: selectedRoom, password, spectator: true }));
+      const access = quickInvite ? { roomId: selectedRoom } : { roomId: selectedRoom, password };
+      void run('form', () => onJoin({ ...access, spectator: true }));
       return;
     }
 
     const nick = data.get('nick').trim();
     if (!nick) { setIssue('Informe seu nick.'); return; }
+    const riotId = data.get('riotId').trim();
+    if (quickInvite) {
+      void run('form', () => onJoin({ roomId: selectedRoom, player: { nick, riotId } }));
+      return;
+    }
     const lane = data.get('lane');
-    const player = { nick, lane, fill: lane === 'fill' || data.has('fill'), riotId: data.get('riotId').trim() };
+    const player = { nick, lane, fill: lane === 'fill' || data.has('fill'), riotId };
 
     if (creating) {
       const name = data.get('name').trim();
@@ -226,7 +239,9 @@ export function RoomPortal({ roomId, rooms = [], onCreate, onJoin, onOpen, onHom
     void run('form', () => onJoin({ roomId: selectedRoom, password, player }));
   }
 
-  const form = <PortalForm key={`${mode}:${roomId ?? ''}`} mode={mode} roomId={roomId} disabled={Boolean(busy)} error={issue || error}
+  const joinPrompt = quickInvite ? 'Informe seu nick e Riot ID para se inscrever.'
+    : roomId ? 'Informe a senha da sala e faça seu cadastro.' : 'Use o código e a senha da sala para participar.';
+  const form = <PortalForm key={`${mode}:${roomId ?? ''}:${quickInvite}`} mode={mode} roomId={roomId} quickInvite={quickInvite} disabled={Boolean(busy)} error={issue || error}
     onSubmit={submit} busy={busy === 'form'} spectatorAllowed={spectatorAllowed} onCodeChange={() => setSpectatorAllowed(false)} />;
 
   return (
@@ -254,7 +269,7 @@ export function RoomPortal({ roomId, rooms = [], onCreate, onJoin, onOpen, onHom
             <div className="room-portal__heading">
               {roomId && <p className="room-portal__invite"><Link2 size={15} aria-hidden="true" /> Convite de sala</p>}
               <h2 id="portal-access-heading">{roomId ? 'Entre pelo convite' : creating ? 'Organize a resenha' : 'Participe do leilão'}</h2>
-              <p>{roomId ? 'Informe a senha da sala e faça seu cadastro.' : creating ? 'Defina uma senha para compartilhar com a galera.' : 'Use o código e a senha da sala para participar.'}</p>
+              <p>{creating ? 'Defina uma senha para compartilhar com a galera.' : joinPrompt}</p>
             </div>
             {roomId ? form : ['create', 'join'].map((tab) => (
               <div key={tab} id={`${id}-${tab}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}-tab`} hidden={mode !== tab}>

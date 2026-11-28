@@ -18,6 +18,12 @@ export function roomUrl(id, token) {
   return url.href;
 }
 
+export function roomInviteUrl(id, invite) {
+  const url = new URL(roomUrl(id));
+  url.hash = new URLSearchParams({ entrada: invite }).toString();
+  return url.href;
+}
+
 function readLocation(accountId) {
   const match = window.location.pathname.match(roomPath);
   const id = match?.[1].toUpperCase() || (!accountId && localStorage.getItem(activeKey));

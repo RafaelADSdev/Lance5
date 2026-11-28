@@ -6,7 +6,7 @@ Uma sala de leilão para montar os times de um campeonato de League of Legends e
 
 Abra [Resenha Draft na StayCloud](https://camp.srv1113578.stayx.cloud/). Em **Criar sala**, escolha um nome e uma senha. Informe seu nick, Riot ID no formato `Nome#TAG` e lane principal. Você entra como organizador e já aparece na lista de jogadores. O sistema gera um código aleatório para compartilhar com a galera.
 
-Em **Entrar em uma sala**, informe o código e a senha. Cadastre seu nick, a lane principal e a disponibilidade para Fill. O Riot ID é opcional. O navegador guarda seu acesso à sala.
+Pelo link de convite, informe seu nick e Riot ID no formato `Nome#TAG`. Você entra como Fill e o organizador pode ajustar sua lane. Também é possível usar **Entrar em uma sala** com o código e a senha. Nesse fluxo, você escolhe a lane no cadastro e o Riot ID é opcional. O navegador guarda seu acesso à sala.
 
 ## Abrir a sala
 
@@ -18,7 +18,7 @@ npm start
 
 Abra [Resenha Draft](http://127.0.0.1:4173/). As salas antigas com acesso por conta estão disponíveis em **Acessar salas antigas**. Esse fluxo usa `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`, com `AUTH_REQUIRED=true` onde o login legado é obrigatório.
 
-1. Em **Convidar**, copie o código ou o link da sala e compartilhe a senha com os jogadores. O navegador que criou a sala guarda o acesso de organizador.
+1. Em **Convidar**, use **Copiar link** para enviar o convite de cadastro. Quem recebe esse link pode entrar na sala. Para convidar pelo código, compartilhe a senha junto. O navegador que criou a sala guarda o acesso de organizador.
 2. Em **Jogadores**, o organizador usa a coroa para definir pelo menos dois capitães. A permissão para dar lances aparece no acesso de cada capitão assim que ele é escolhido. O organizador também pode cadastrar jogadores manualmente, adicionar fotos e editar lanes.
 3. Clique em **Sortear e iniciar**. A ordem fica oculta e o leilão revela os jogadores um por vez. Cada capitão recebe 25 moedas e pode arrematar até quatro jogadores. O lance começa em uma moeda, sobe de moeda em moeda ou mais e preserva uma moeda para cada vaga restante.
 4. Cada lote começa com **10 segundos**. Os capitães dão lances na ordem da tela, da esquerda para a direita e depois de volta. Cada lance válido reinicia o relógio. **Passar a vez** avança a ordem e mantém o tempo restante. O organizador pode agir pelo capitão da vez.

@@ -76,7 +76,11 @@ test('opens password rooms without Supabase and ties auction permissions to the 
   assert.equal(founder.fill, true);
   assert.equal(founder.captain, false);
   assert.notEqual(founder.id, founderProfile.id);
-  assert.equal(organizer.invites, undefined);
+  const invite = organizer.invites.join;
+  assert.match(invite, /^[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(invite, organizerToken);
+  assert.equal((await request(roomPath, { token: organizerToken })).data.invites.join, invite);
+  assert.equal((await request(roomPath, { token: invite })).data.code, 'ROOM_SESSION_INVALID');
   assert.equal(organizer.room.password, undefined);
   assert.equal((await enter({ player: { nick: ' DONO ', lane: 'top' } })).data.code, 'ROOM_NICK_TAKEN');
   assert.equal((await enter({ player: { nick: 'Outro dono', riotId: 'Dono#BR1', lane: 'top' } })).status, 409);
@@ -85,6 +89,33 @@ test('opens password rooms without Supabase and ties auction permissions to the 
   assert.deepEqual(edited.data.viewer, { role: 'organizer', playerId: founder.id });
   assert.equal(edited.data.room.organizerNick, 'Anfitrião');
   assert.equal(edited.data.room.teams[0].captainId, founder.id);
+
+  const enterByLink = (body) => request(roomPath + '/join', { body: { invite, ...body } });
+  for (const invalidLink of [null, '', 'inválido', 'A'.repeat(43), organizerToken]) {
+    const denied = await enterByLink({ invite: invalidLink, spectator: true });
+    assert.equal(denied.status, 401);
+    assert.equal(denied.data.code, 'ROOM_LINK_INVALID');
+  }
+  assert.equal((await enterByLink({ player: { nick: 'Via link' } })).status, 400);
+  assert.equal((await enterByLink({ player: { nick: 'Via link', riotId: 'Sem hashtag' } })).status, 400);
+  const viaInvite = await enterByLink({ player: {
+    nick: 'Via link', riotId: ' ViaLink # BR1 ', lane: 'mid', fill: false,
+    captain: true, id: founder.id, photo: 'https://example.invalid/photo.jpg',
+  } });
+  assert.equal(viaInvite.status, 201);
+  assert.notEqual(viaInvite.data.token, invite);
+  const invitedViewer = (await request(roomPath, { token: viaInvite.data.token })).data;
+  assert.equal(invitedViewer.viewer.role, 'player');
+  assert.equal(invitedViewer.invites, undefined);
+  const fromLink = invitedViewer.room.players.find((player) => player.id === invitedViewer.viewer.playerId);
+  assert.equal(fromLink.nick, 'Via link');
+  assert.equal(fromLink.riotId, 'ViaLink#BR1');
+  assert.equal(fromLink.lane, 'fill');
+  assert.equal(fromLink.fill, true);
+  assert.equal(fromLink.captain, false);
+  assert.notEqual(fromLink.id, founder.id);
+  assert.equal(fromLink.photo, '');
+  assert.equal((await action({ type: 'rename', name: 'Via link' }, viaInvite.data.token)).status, 403);
 
   const attempts = await Promise.all([
     enter({ player: { nick: 'Mago', riotId: 'Mago#BR1', lane: 'mid', captain: true, id: 'spoofed' } }),
@@ -96,8 +127,9 @@ test('opens password rooms without Supabase and ties auction permissions to the 
   const secondToken = (await enter({ player: { nick: 'Atirador', lane: 'adc' } })).data.token;
   const thirdToken = (await enter({ player: { nick: 'Flex', lane: 'fill', fill: true } })).data.token;
   const first = (await request(roomPath, { token: firstToken })).data;
-  const [, mage, carry, flex] = first.room.players;
+  const [,, mage, carry, flex] = first.room.players;
   assert.deepEqual(first.viewer, { role: 'player', playerId: mage.id });
+  assert.equal(first.invites, undefined);
   assert.equal(mage.captain, false);
   assert.notEqual(mage.id, 'spoofed');
   assert.equal(flex.fill, true);
@@ -116,11 +148,13 @@ test('opens password rooms without Supabase and ties auction permissions to the 
   }
   const promoted = (await request(roomPath, { token: firstToken })).data;
   assert.deepEqual(promoted.viewer, { role: 'captain', captainId: mage.id, playerId: mage.id });
+  assert.equal(promoted.invites, undefined);
 
   const removed = await action({ type: 'removePlayer', id: founder.id });
   assert.equal(removed.status, 200);
   assert.deepEqual(removed.data.viewer, { role: 'organizer' });
   assert.equal(removed.data.room.teams.length, 2);
+  assert.equal(removed.data.invites.join, invite);
 
   const started = await action({ type: 'start' });
   assert.equal(started.status, 200);
@@ -136,12 +170,21 @@ test('opens password rooms without Supabase and ties auction permissions to the 
   const watch = await enter({ spectator: true });
   const audience = (await request(roomPath, { token: watch.data.token })).data;
   assert.deepEqual(audience.viewer, { role: 'spectator' });
-  assert.equal(audience.room.players.length, 3);
+  assert.equal(audience.room.players.length, 4);
+  assert.equal(audience.invites, undefined);
   assert.equal((await action({ type: 'rename', name: 'Alterado' }, watch.data.token)).status, 403);
+  const lateLink = await enterByLink({ player: { nick: 'Atrasado via link', riotId: 'Atrasado#BR1' } });
+  assert.equal(lateLink.status, 409);
+  assert.equal(lateLink.data.code, 'ROOM_REGISTRATION_CLOSED');
+  const watchLink = await enterByLink({ spectator: true });
+  assert.equal(watchLink.status, 201);
+  const invitedAudience = (await request(roomPath, { token: watchLink.data.token })).data;
+  assert.deepEqual(invitedAudience.viewer, { role: 'spectator' });
+  assert.equal(invitedAudience.invites, undefined);
 
   const persisted = await readFile(roomFile, 'utf8');
   assert.ok(!persisted.includes(password));
-  for (const token of [organizerToken, firstToken, secondToken, thirdToken, watch.data.token]) {
+  for (const token of [organizerToken, invite, firstToken, secondToken, thirdToken, viaInvite.data.token, watch.data.token, watchLink.data.token]) {
     assert.ok(!persisted.includes(token));
   }
   assert.match(JSON.parse(persisted).auth.password.salt, /^[\w-]{22}$/);
@@ -157,6 +200,14 @@ test('opens password rooms without Supabase and ties auction permissions to the 
   const oldOrganizer = (await request(oldRoom, { token: previous.token })).data;
   assert.deepEqual(oldOrganizer.viewer, { role: 'organizer' });
   assert.deepEqual(oldOrganizer.room.players, []);
+  assert.match(oldOrganizer.invites.join, /^[A-Za-z0-9_-]{43}$/);
+  const crossRoom = await request(oldRoom + '/join', { body: { invite, spectator: true } });
+  assert.equal(crossRoom.status, 401);
+  assert.equal(crossRoom.data.code, 'ROOM_LINK_INVALID');
+  const previousJoin = await request(oldRoom + '/join', {
+    body: { invite: oldOrganizer.invites.join, player: { nick: 'Sala antiga', riotId: 'SalaAntiga#BR1' } },
+  });
+  assert.equal(previousJoin.status, 201);
   assert.equal((await request(oldRoom + '/actions', {
     token: previous.token, body: { type: 'rename', name: 'Sala reaberta' },
   })).status, 200);

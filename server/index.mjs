@@ -131,9 +131,10 @@ async function serveSite(req, res, pathname, distDirectory) {
 }
 
 function roomSnapshot(req, res, record, viewer, serverTime) {
-  const etag = `W/"v2-${record.room.id}-${record.revision}-${viewer.role}-${viewer.playerId ?? viewer.captainId ?? ''}"`;
+  const etag = `W/"v3-${record.room.id}-${record.revision}-${viewer.role}-${viewer.playerId ?? viewer.captainId ?? ''}"`;
+  const includesJoinInvite = record.room.access === 'password' && viewer.role === 'organizer';
   const headers = {
-    'Cache-Control': 'private, no-cache',
+    'Cache-Control': includesJoinInvite ? 'private, no-store' : 'private, no-cache',
     ETag: etag,
     Vary: 'Authorization, X-Resenha-Session',
     'X-Server-Time': String(serverTime),

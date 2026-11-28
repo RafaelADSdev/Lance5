@@ -1,6 +1,6 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { createRoom, joinPasswordRoom } from './auction.mjs';
+import { createRoom, joinInviteToken, joinPasswordRoom } from './auction.mjs';
 import { HttpError } from './errors.mjs';
 
 const deriveKey = promisify(scrypt);
@@ -9,6 +9,7 @@ const KEY_LENGTH = 32;
 const MINUTE = 60_000;
 const MAX_WORK = 2;
 const MAX_WAITERS = 24;
+const INVITE_FORMAT = /^[A-Za-z0-9_-]{43}$/;
 
 function validPassword(password) {
   if (typeof password !== 'string' || password.length < 6 || password.length > 128 || !password.trim()) {
@@ -19,6 +20,10 @@ function validPassword(password) {
 
 function tooManyAttempts() {
   return new HttpError(429, 'Muitas tentativas. Aguarde um pouco e tente novamente.', 'ROOM_TRY_LATER');
+}
+
+function invalidInvite() {
+  return new HttpError(401, 'Este link de convite é inválido.', 'ROOM_LINK_INVALID');
 }
 
 export function createPasswordRooms(store) {
@@ -71,11 +76,20 @@ export function createPasswordRooms(store) {
   }
 
   async function join(roomId, input, client) {
-    const password = validPassword(input.password);
+    const invited = Object.hasOwn(input, 'invite');
+    if (invited && (typeof input.invite !== 'string' || !INVITE_FORMAT.test(input.invite))) throw invalidInvite();
+    const password = invited ? undefined : validPassword(input.password);
     consume('join:source:' + client, 60, MINUTE);
     const original = store.get(roomId);
     if (original.room.access !== 'password') {
+      if (invited) throw invalidInvite();
       throw new HttpError(409, 'Esta sala usa o acesso anterior por conta e convite.', 'ROOM_LEGACY');
+    }
+    if (invited) {
+      const expected = Buffer.from(joinInviteToken(original), 'ascii');
+      const provided = Buffer.from(input.invite, 'ascii');
+      if (!timingSafeEqual(expected, provided)) throw invalidInvite();
+      return joinPasswordRoom(store, original, input, { invited });
     }
     const roomAttempts = windowFor('join:failures:' + roomId, MINUTE);
     if (roomAttempts.count >= 20) throw tooManyAttempts();

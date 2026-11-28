@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { createHmac, randomInt, randomUUID } from 'node:crypto';
 import { HttpError } from './errors.mjs';
 import { hash, token } from './store.mjs';
 
@@ -165,12 +165,20 @@ export function getViewer(store, record, authorization, userId) {
   return invited;
 }
 
+export function joinInviteToken(record) {
+  return createHmac('sha256', record.auth.organizerHash)
+    .update('resenha:room-join:v1:' + record.room.id)
+    .digest('base64url');
+}
+
 export function snapshot(record, viewer, serverTime) {
   const room = { ...record.room, queue: [], upcomingCount: record.room.queue.length };
   const organizerPlayerId = viewer.role === 'organizer' ? record.auth.organizerPlayerId : undefined;
   const publicViewer = organizerPlayerId ? { ...viewer, playerId: organizerPlayerId } : viewer;
   const result = { room, viewer: publicViewer, revision: record.revision, serverTime };
-  if (viewer.role === 'organizer' && room.access !== 'password') result.invites = { captains: record.auth.captains };
+  if (viewer.role === 'organizer') {
+    result.invites = room.access === 'password' ? { join: joinInviteToken(record) } : { captains: record.auth.captains };
+  }
   return result;
 }
 
@@ -254,7 +262,7 @@ function participantProfile(player) {
   return { nick, riotId, lane, fill };
 }
 
-export function joinPasswordRoom(store, record, input) {
+export function joinPasswordRoom(store, record, input, { invited = false } = {}) {
   const { room, auth } = record;
   let playerId = null;
   if (input.spectator === true) {
@@ -266,7 +274,10 @@ export function joinPasswordRoom(store, record, input) {
       throw new HttpError(409, 'O leilão já começou. Você pode entrar como espectador.', 'ROOM_REGISTRATION_CLOSED');
     }
     const player = participantProfile(input.player);
-    playerId = upsertPlayer(store, record, { ...player, photo: input.player.photo }).id;
+    const registration = invited
+      ? { nick: player.nick, riotId: player.riotId, lane: 'fill', fill: true }
+      : { ...player, photo: input.player.photo };
+    playerId = upsertPlayer(store, record, registration, { requireRiotId: invited }).id;
     record.revision += 1;
   }
   const privateToken = token();

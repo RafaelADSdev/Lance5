@@ -7,7 +7,7 @@ import { Auction } from './Auction.jsx';
 import { AuthProvider, AuthScreen, useAuth } from './Auth.jsx';
 import { PlayerDialog, PlayersView, TeamsView } from './Roster.jsx';
 import { RoomEntry } from './RoomEntry.jsx';
-import { listJoinedRooms, roomHeaders, roomUrl, useRoom } from './room.js';
+import { listJoinedRooms, roomHeaders, roomInviteUrl, roomUrl, useRoom } from './room.js';
 
 const tabs = [
   { id: 'auction', label: 'Sala de leilão', icon: Gavel, description: 'Monte os times da resenha, um lance de cada vez.' },
@@ -103,11 +103,17 @@ function Invites({ room, invites, onClose }) {
   const [copied, setCopied] = useState('');
   const [manual, setManual] = useState(null);
   const passwordRoom = room.access === 'password';
+  const joinInvite = passwordRoom && invites?.join;
   const links = passwordRoom
-    ? [
-      { id: 'code', label: 'Código da sala', caption: room.id, icon: Radio, url: room.id, action: 'Copiar código' },
-      { id: 'link', label: 'Link da sala', caption: 'Abre o cadastro com o código preenchido', icon: Link2, url: roomUrl(room.id), action: 'Copiar link' },
-    ]
+    ? [{
+      id: 'link',
+      label: joinInvite ? 'Link de convite' : 'Link da sala',
+      caption: joinInvite ? 'Pede só nick e Riot ID' : 'Abre o cadastro com o código preenchido',
+      icon: Link2,
+      url: joinInvite ? roomInviteUrl(room.id, joinInvite) : roomUrl(room.id),
+      action: 'Copiar link',
+      ariaLabel: joinInvite ? 'Copiar link de convite' : 'Copiar link da sala',
+    }, { id: 'code', label: 'Código da sala', caption: room.id, icon: Radio, url: room.id, action: 'Copiar código', ariaLabel: 'Copiar código da sala' }]
     : [{ id: 'spectator', label: 'Espectadores', caption: 'Acompanham os lances e as escalações', icon: Users, url: roomUrl(room.id) }];
 
   if (invites?.captains) {
@@ -129,10 +135,10 @@ function Invites({ room, invites, onClose }) {
   return (
     <ShellDialog title="Convidar para a sala" onClose={onClose}>
       <p className="dialog-description">{passwordRoom
-        ? 'Compartilhe o código ou o link da sala com a galera. Cada jogador usa a senha da sala para fazer o cadastro.'
+        ? joinInvite ? 'Envie o link para a galera se cadastrar. Para entrar pelo código, compartilhe também a senha da sala.' : 'Compartilhe o código ou o link da sala junto com a senha.'
         : 'Envie um link a cada capitão e compartilhe o acesso de espectador com quem quiser acompanhar.'}</p>
       <ul className="invite-links">
-        {links.map((link) => <li key={link.id}><link.icon size={19} /><div><strong>{link.label}</strong><small>{link.caption}</small></div><button className="button secondary compact" aria-label={link.action ? link.action + ' da sala' : 'Copiar link de ' + link.label} onClick={() => void copy(link)}><Copy size={15} />{copied === link.id ? 'Copiado' : link.action ?? 'Copiar link'}</button></li>)}
+        {links.map((link) => <li key={link.id}><link.icon size={19} /><div><strong>{link.label}</strong><small>{link.caption}</small></div><button className="button secondary compact" aria-label={link.ariaLabel ?? 'Copiar link de ' + link.label} onClick={() => void copy(link)}><Copy size={15} />{copied === link.id ? 'Copiado' : link.action ?? 'Copiar link'}</button></li>)}
       </ul>
       {manual && <label className="field">{passwordRoom ? manual.label : 'Link de ' + manual.label}<input value={manual.url} readOnly autoFocus onFocus={(event) => event.target.select()} /></label>}
       {['localhost', '127.0.0.1'].includes(window.location.hostname) && <p className="dialog-hint"><CircleAlert size={16} /> Este endereço é local. Abra a sala por um endereço acessível aos convidados para compartilhar.</p>}
