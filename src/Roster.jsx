@@ -132,14 +132,19 @@ export function ProfileDialog({ roomId, player, token, sessionToken, onClose }) 
     <DialogFrame className="roster-dialog--opgg" title="Perfil no OP.GG" onClose={onClose}>
       <div className="roster-profile">
         <header className="roster-profile__identity">
-          <div className="roster-person">
+          <div className="roster-profile__player">
             <Avatar player={player} />
-            <div className="roster-person__name"><strong>{player.nick}</strong><span>{player.riotId}</span></div>
+            <div className="roster-profile__name">
+              <strong>{player.nick}</strong>
+              <span>{player.riotId}</span>
+            </div>
           </div>
-          <LaneBadge lane={player.lane} fill={player.fill} />
-          <a className="roster-button" href={opggUrl(player.riotId)} target="_blank" rel="noopener noreferrer">
-            Abrir no OP.GG <ExternalLink size={15} aria-hidden="true" />
-          </a>
+          <div className="roster-profile__actions">
+            <LaneBadge lane={player.lane} fill={player.fill} />
+            <a className="roster-button roster-profile__link" href={opggUrl(player.riotId)} target="_blank" rel="noopener noreferrer">
+              Abrir no OP.GG <ExternalLink size={15} aria-hidden="true" />
+            </a>
+          </div>
         </header>
         <OpggProfile roomId={roomId} player={player} headers={headers} />
       </div>

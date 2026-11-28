@@ -450,7 +450,7 @@
 .roster-dialog.roster-dialog--opgg {
   width: min(960px, calc(100% - 28px));
   padding: 0;
-  scroll-padding-top: 75px;
+  scroll-padding-block-start: 68px;
 }
 
 .roster-dialog--opgg .roster-dialog__heading {
@@ -458,18 +458,40 @@
   inset-block-start: 0;
   z-index: 2;
   margin: 0;
-  padding: 11px 20px;
+  padding: 8px 20px;
   border-bottom: 1px solid var(--roster-line);
   background: var(--roster-bg);
 }
 
-.roster-profile { display: grid; min-width: 0; gap: 15px; padding: 16px 20px 20px; }
-.roster-profile__identity { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--roster-line); border-inline-start: 2px solid var(--accent-border); padding: 12px; background: var(--roster-field); }
-.roster-profile__identity .roster-avatar { width: 54px; height: 54px; }
-.roster-profile__identity .roster-person { flex: 1; min-width: min(130px, 100%); }
-.roster-profile__identity .roster-person__name > strong { font: 750 1.7rem/1 var(--display); white-space: normal; overflow-wrap: anywhere; }
-.roster-profile__identity .roster-person__name > span { color: var(--signal); }
-.roster-profile__identity .roster-button { min-height: 37px; padding-inline: 10px; font-size: 0.76rem; }
+.roster-dialog--opgg .roster-dialog__heading h2 { font-size: 1.65rem; }
+.roster-dialog--opgg .roster-dialog__heading .roster-icon-button { flex: none; width: 44px; height: 44px; }
+
+.roster-profile { display: grid; min-width: 0; gap: 18px; padding: 16px 20px 22px; }
+
+.roster-profile__identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  border: 1px solid var(--arena-line);
+  border-inline-start: 3px solid var(--arena-accent);
+  border-radius: var(--radius);
+  padding: 18px;
+  background: var(--arena);
+  color: var(--arena-text);
+}
+
+.roster-profile__player { display: flex; min-width: 0; align-items: center; gap: 14px; }
+.roster-profile__player .roster-avatar { width: 58px; height: 58px; border-color: var(--arena-line); background: var(--arena-raised); color: var(--arena-accent); font-size: 1.5rem; }
+.roster-profile__name { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
+.roster-profile__name > strong { font: 800 clamp(1.65rem, 3.5vw, 2.35rem)/.95 var(--display); }
+.roster-profile__name > span { color: var(--arena-muted); font-size: .79rem; }
+.roster-profile__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.roster-profile__actions .roster-lane { min-height: 30px; gap: 6px; border-color: var(--arena-line); padding-inline: 8px; background: var(--arena-raised); color: var(--arena-text); }
+.roster-profile__link { min-height: 44px; padding-inline: 11px; border-color: var(--arena-line); background: transparent; color: var(--arena-text); font-size: .78rem; }
+.roster-profile__link:hover { border-color: var(--arena-accent); background: var(--arena-raised); color: var(--arena-text); }
+.roster-profile__link:focus-visible { outline-color: var(--arena-accent); }
+.roster-profile__link > svg { color: var(--arena-accent); }
 
 .roster-spinner { animation: roster-spin 700ms linear infinite; }
 
@@ -477,9 +499,11 @@
 
 @media (max-width: 600px) {
   .roster-dialog--opgg .roster-dialog__heading { padding-inline: 12px; }
-  .roster-dialog--opgg .roster-dialog__heading h2 { font-size: 1.65rem; }
-  .roster-profile { padding: 12px; }
-  .roster-profile__identity .roster-avatar { width: 38px; height: 38px; }
+  .roster-profile { gap: 13px; padding: 12px; }
+  .roster-profile__identity { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; }
+  .roster-profile__player { gap: 10px; }
+  .roster-profile__player .roster-avatar { width: 44px; height: 44px; }
+  .roster-profile__actions { justify-content: space-between; }
   .roster-panel__toolbar { padding: 10px 0; }
   .roster-panel__stats { gap: 4px 12px; }
   .roster-panel__count { gap: 5px; }
@@ -519,6 +543,11 @@
 }
 
 @media (max-width: 360px) {
+  .roster-profile__identity { padding-inline: 9px; }
+  .roster-profile__name > strong { font-size: 1.4rem; }
+  .roster-profile__actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .roster-profile__actions .roster-lane { gap: 4px; padding-inline: 6px; }
+  .roster-profile__link { gap: 6px; padding-inline: 8px; font-size: .75rem; }
   .roster-table .roster-lane .lane-icon { font-size: 13px; }
   .roster-profile-button > span:first-of-type { display: none; }
   .roster-dialog { padding: 14px; }
