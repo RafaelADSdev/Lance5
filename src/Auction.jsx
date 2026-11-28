@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Activity, ArrowDownRight, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Clock3, Coins, Crown, Gavel,
-  Link2, Play, Radio, SkipForward, Trophy, Users, UserRoundPlus,
+  Link2, Play, Radio, Shuffle, SkipForward, Trophy, Users, UserRoundPlus,
 } from 'lucide-react';
 import { Avatar, LaneBadge, ProfileDialog } from './Roster.jsx';
 import { TeamLogo, teamName } from './TeamIdentity.jsx';
@@ -32,7 +32,7 @@ function Spotlight({ room, viewer, onAdd, onRegister, onInvite, onTeams, onActio
 
   if (room.status === 'complete') {
     button = <button className="button primary" onClick={onTeams}><Trophy size={17} /> Ver os times <ArrowRight size={16} /></button>;
-    instruction = 'Confira quem foi arrematado e veja as escalações da resenha.';
+    instruction = 'Confira os resultados e as escalações.';
   } else if (organizer && room.teams.length >= 2 && count > room.teams.length * (teamSize - 1)) {
     button = <button className="button primary" onClick={onAdd}><Users size={17} /> Revisar jogadores <ArrowRight size={16} /></button>;
     instruction = 'Há mais jogadores que vagas. Ajuste a lista ou indique mais capitães.';
@@ -176,7 +176,7 @@ function Lot({ room, clockOffset, player, find, viewer, onAction, onProfile, bus
   const canAct = Boolean(currentTeam && (myTurn || viewer.role === 'organizer') && maximum >= minimum);
   const lotNumber = room.history.length + 1;
   const lotTotal = lotNumber + (room.upcomingCount ?? 0);
-  let statusMessage = 'Aguardando o fim da contagem.';
+  let statusMessage = room.bid ? 'Aguardando o fim da contagem.' : 'Sem lances, o jogador será sorteado ao fim da contagem.';
   if (remaining <= 0) statusMessage = 'Encerrando o lote…';
   else if (captain) statusMessage = 'Vez de ' + captain.nick + '.';
 
@@ -300,7 +300,7 @@ function Results({ room, find }) {
   const teams = new Map(room.teams.map((team) => [team.captainId, team]));
   return (
     <section className="panel results" aria-labelledby="history-heading">
-      <div className="panel-head"><div className="section-name"><div className="section-icon"><Gavel size={17} /></div><h2 id="history-heading">Arremates</h2></div><span className="tally">{room.history.filter((entry) => entry.captainId).length}</span></div>
+      <div className="panel-head"><div className="section-name"><div className="section-icon"><Gavel size={17} /></div><h2 id="history-heading">Resultados dos lotes</h2></div><span className="tally">{room.history.length}</span></div>
       {room.history.length ? (
         <ul className="results-list">
           {[...room.history].reverse().map((entry) => (
@@ -310,11 +310,15 @@ function Results({ room, find }) {
                 <strong>{find(entry.playerId)?.nick}</strong>
                 <span>{entry.captainId ? teamName(teams.get(entry.captainId), find(entry.captainId)) : 'Sem lance'}</span>
               </div>
-              {entry.captainId && <span className="captain-balance"><Coins size={14} /> {entry.amount}</span>}
+              {entry.assignment === 'random' ? (
+                <span className="captain-balance"><Shuffle size={14} aria-hidden="true" /> Sorteio</span>
+              ) : entry.captainId && (
+                <span className="captain-balance"><Coins size={14} aria-hidden="true" /> {entry.amount}</span>
+              )}
             </li>
           ))}
         </ul>
-      ) : <div className="results-empty">Quem for arrematado aparece aqui.</div>}
+      ) : <div className="results-empty">O resultado aparece quando o lote termina.</div>}
     </section>
   );
 }
@@ -331,7 +335,7 @@ export function Auction({ room, clockOffset = 0, viewer, token, sessionToken, on
       {live ?
         <Lot key={current.id} room={room} clockOffset={clockOffset} player={current} find={find} viewer={viewer} onAction={onAction} onProfile={setProfile} busy={busy} /> :
         <Spotlight room={room} viewer={viewer} onAdd={onAdd} onRegister={onRegister} onInvite={onInvite} onTeams={onTeams} onAction={onAction} busy={busy} />}
-      <aside className="arena-side" aria-label="Capitães e arremates">
+      <aside className="arena-side" aria-label="Times e resultados dos lotes">
         {live ? <LiveTeams room={room} find={find} onTeams={onTeams} /> : <Captains room={room} find={find} onTeams={onTeams} />}
         <Results room={room} find={find} />
       </aside>

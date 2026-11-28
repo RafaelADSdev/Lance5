@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { synchronizeAuction } from './auction.mjs';
 import { createAppServer } from './index.mjs';
 import { createRiotLookup } from './riot.mjs';
 
@@ -284,6 +285,18 @@ test('resets only for accepted bids, rejects stale turns, and advances with no v
   assert.deepEqual(afterAward.queue, []);
   assert.equal(afterAward.upcomingCount, order.length - 2);
 
+  let passing = afterAward;
+  for (const captainToken of captainTokens) {
+    const pass = await action(turnAction(passing, 'passTurn'), captainToken);
+    assert.equal(pass.status, 200);
+    passing = pass.data.room;
+    assert.equal(passing.deadlineAt, awarded.deadlineAt);
+  }
+  assert.equal(passing.turnCaptainId, null);
+  assert.equal(passing.bid, null);
+  assert.equal(passing.currentId, order[1]);
+  assert.deepEqual(passing.history, awarded.history);
+
   clock.advanceTo(awarded.deadlineAt + (order.length - 2) * 10_000);
   const finished = await roomRequest();
   assert.equal(finished.data.room.status, 'complete');
@@ -292,7 +305,14 @@ test('resets only for accepted bids, rejects stale turns, and advances with no v
   assert.deepEqual(finished.data.room.queue, []);
   assert.equal(finished.data.room.upcomingCount, 0);
   assert.deepEqual(finished.data.room.history.map(({ playerId: id }) => id), order);
-  assert.ok(finished.data.room.history.slice(1).every((entry) => entry.captainId === null && entry.amount === 0));
+  assert.deepEqual(finished.data.room.teams.map((team) => team.balance), [21, 25]);
+  assert.deepEqual(finished.data.room.teams.map((team) => team.players.length), [4, 4]);
+  for (const entry of finished.data.room.history.slice(1)) {
+    assert.equal(entry.assignment, 'random');
+    assert.equal(entry.amount, 0);
+    const team = finished.data.room.teams.find(({ captainId }) => captainId === entry.captainId);
+    assert.deepEqual(team.players.find(({ playerId }) => playerId === entry.playerId), { playerId: entry.playerId, price: 0 });
+  }
 });
 
 test('bounces between captains, reopens passed teams after a bid, and rejects deadline races', async (testContext) => {
@@ -347,7 +367,12 @@ test('bounces between captains, reopens passed teams after a bid, and rejects de
   const finished = (await request(app.baseUrl, roomPath)).data.room;
   assert.equal(finished.status, 'complete');
   assert.equal(finished.history.length, 2);
-  assert.equal(finished.history[1].captainId, null);
+  const drawn = finished.history[1];
+  assert.equal(drawn.playerId, late.playerId);
+  assert.equal(drawn.assignment, 'random');
+  assert.equal(drawn.amount, 0);
+  assert.ok([a, b, c].includes(drawn.captainId));
+  assert.deepEqual(finished.teams.map((team) => team.balance), [25, 22, 25]);
 });
 
 test('skips teams that cannot match the next bid or have no slots', async (testContext) => {
@@ -384,6 +409,53 @@ test('skips teams that cannot match the next bid or have no slots', async (testC
   assert.equal(room.teams[0].players.length, 4);
   assert.equal(room.teams[0].balance, 0);
   assert.equal(room.turnCaptainId, second);
+
+  const free = room.currentId;
+  clock.advanceTo(room.deadlineAt);
+  room = (await request(app.baseUrl, roomPath)).data.room;
+  assert.deepEqual(room.history.at(-1), { playerId: free, captainId: second, amount: 0, assignment: 'random' });
+  assert.equal(room.teams[0].players.length, 4);
+  assert.equal(room.teams[1].balance, 25);
+  assert.deepEqual(room.teams[1].players, [{ playerId: free, price: 0 }]);
+
+  const nextBid = await action(turnAction(room, 'bid', { amount: 23 }));
+  assert.equal(nextBid.status, 200);
+  assert.deepEqual(nextBid.data.room.bid, { captainId: second, amount: 23 });
+});
+
+test('draws into free slots even at zero balance and retains unassigned history when no slot remains', () => {
+  const legacyResult = { playerId: 'legacy', captainId: null, amount: 0 };
+  const record = {
+    revision: 1,
+    turn: { index: 0, passed: [] },
+    room: {
+      status: 'live',
+      currentId: 'draw',
+      queue: ['excess'],
+      bid: null,
+      deadlineAt: 10_000,
+      turnVersion: 1,
+      turnDirection: 1,
+      history: [legacyResult],
+      teams: [
+        { captainId: 'full', balance: 10, players: [1, 2, 3, 4].map((id) => ({ playerId: 'a' + id, price: 1 })) },
+        { captainId: 'free', balance: 0, players: [1, 2, 3].map((id) => ({ playerId: 'b' + id, price: 1 })) },
+      ],
+    },
+  };
+  const store = { save() {} };
+  const { room } = record;
+
+  synchronizeAuction(store, record, room.deadlineAt);
+  assert.deepEqual(room.history[1], { playerId: 'draw', captainId: 'free', amount: 0, assignment: 'random' });
+  assert.deepEqual(room.teams[1].players.at(-1), { playerId: 'draw', price: 0 });
+  assert.equal(room.teams[1].balance, 0);
+
+  synchronizeAuction(store, record, room.deadlineAt);
+  assert.equal(room.status, 'complete');
+  assert.deepEqual(room.history[0], legacyResult);
+  assert.deepEqual(room.history[2], { playerId: 'excess', captainId: null, amount: 0 });
+  assert.deepEqual(room.teams.map((team) => team.players.length), [4, 4]);
 });
 
 test('recovers live deadlines and migrates a legacy lot on startup', async (testContext) => {

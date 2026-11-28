@@ -345,9 +345,13 @@ function removePlayer(record, playerId) {
   prepareTeams(record);
 }
 
+function openSlots(team) {
+  return TEAM_SIZE - 1 - team.players.length;
+}
+
 function maximumBid(team) {
-  const openSlots = TEAM_SIZE - 1 - team.players.length;
-  return openSlots > 0 ? team.balance - (openSlots - 1) : 0;
+  const available = openSlots(team);
+  return available > 0 ? team.balance - (available - 1) : 0;
 }
 
 function selectTurn(record, includeCurrent = false) {
@@ -431,14 +435,25 @@ function placeBid(record, action, now) {
 function closeRound(record, now) {
   const { room, turn } = record;
   const bid = room.bid;
+  const result = { playerId: room.currentId, captainId: null, amount: 0 };
 
   if (bid) {
     const team = room.teams.find(({ captainId }) => captainId === bid.captainId);
     team.balance -= bid.amount;
     team.players.push({ playerId: room.currentId, price: bid.amount });
+    result.captainId = team.captainId;
+    result.amount = bid.amount;
+  } else {
+    const eligible = room.teams.filter((team) => openSlots(team) > 0);
+    if (eligible.length > 0) {
+      const team = eligible[randomInt(eligible.length)];
+      team.players.push({ playerId: room.currentId, price: 0 });
+      result.captainId = team.captainId;
+      result.assignment = 'random';
+    }
   }
 
-  room.history.push({ playerId: room.currentId, captainId: bid?.captainId ?? null, amount: bid?.amount ?? 0 });
+  room.history.push(result);
   room.currentId = room.queue.shift() ?? null;
   room.bid = null;
   if (room.currentId) {

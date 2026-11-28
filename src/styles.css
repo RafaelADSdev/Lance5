@@ -180,6 +180,7 @@ h1, h2, h3, p { margin: 0; }
 
 .results-list { padding-inline: 15px; max-height: 343px; overflow-y: auto; }
 .results-list li { display: flex; align-items: center; gap: 9px; min-height: 55px; padding: 7px 0; }
+.results-list li > div > span { overflow-wrap: anywhere; }
 .results-empty { display: grid; align-content: center; min-height: 106px; color: var(--muted); padding: 16px; font-size: 13px; }
 
 .rules-strip { margin-top: 19px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface-deep); border: 1px solid var(--border); border-radius: 10px; }
