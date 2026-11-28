@@ -3,6 +3,7 @@ import jungleIcon from './assets/lane-icons/Position_Gold-Jungle.png';
 import midIcon from './assets/lane-icons/Position_Gold-Mid.png';
 import supportIcon from './assets/lane-icons/Position_Gold-Support.png';
 import topIcon from './assets/lane-icons/Position_Gold-Top.png';
+import fillIcon from './assets/lane-icons/Specialist_icon.png';
 import './lanes.css';
 
 export const lanes = {
@@ -14,7 +15,14 @@ export const lanes = {
   fill: 'Fill',
 };
 
-const roleIcons = { top: topIcon, jungle: jungleIcon, mid: midIcon, adc: adcIcon, support: supportIcon };
+const roleIcons = {
+  top: topIcon,
+  jungle: jungleIcon,
+  mid: midIcon,
+  adc: adcIcon,
+  support: supportIcon,
+  fill: fillIcon,
+};
 
 export function LaneIcon({ lane }) {
   if (Object.hasOwn(roleIcons, lane)) {
