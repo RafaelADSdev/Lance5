@@ -281,7 +281,7 @@ export function RoomPortal({ roomId, quickInvite = false, rooms = [], onCreate, 
         </div>
       </main>
       <footer className="room-portal__frame room-portal__footer">
-        <p>Projeto da comunidade, sem afiliação à Riot Games.</p>
+        <p>Projeto da comunidade, sem patrocínio ou endosso da Riot Games. Ícones de rota © Riot Games.</p>
         {onLegacy && !roomId && <button type="button" onClick={onLegacy} disabled={Boolean(busy)}>Acessar salas antigas</button>}
       </footer>
     </div>

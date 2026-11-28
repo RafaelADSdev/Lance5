@@ -28,6 +28,8 @@ O servidor guarda salas e fotos em `.data/`. Para compartilhar na mesma rede, co
 
 ## Riot API e OP.GG
 
+Os ícones de Top, Jungle, Mid, ADC e Suporte são da série Gold do pacote de posições ranqueadas distribuído pela Riot Games. [Arquivos oficiais para desenvolvedores](https://developer.riotgames.com/docs/lol#working-with-lol-apis_icons-and-emblems)
+
 Use **Buscar ícone** com o Riot ID completo, como `Nick#TAG`, para importar a imagem oficial do perfil brasileiro pelo Data Dragon. Com uma `RIOT_API_KEY` válida no `.env`, a busca dá preferência à API da Riot. Quando a chave está ausente, expirada ou o serviço está indisponível, o OP.GG MCP localiza o perfil. [Riot Developer Portal](https://developer.riotgames.com/docs/portal#api-keys) · [Documentação de League of Legends](https://developer.riotgames.com/docs/lol)
 
 Depois de cadastrar um jogador com Riot ID, abra o perfil na lista de jogadores para consultar as filas ranqueadas, o histórico de elo, os campeões da temporada e até 20 partidas recentes com placar detalhado. A ficha mostra os dados disponíveis no MCP oficial do OP.GG para o servidor BR. O botão **Abrir no OP.GG** leva ao perfil completo no site. [OP.GG MCP](https://op.gg/pt/open-source/opgg-mcp)

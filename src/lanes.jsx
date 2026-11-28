@@ -1,3 +1,8 @@
+import adcIcon from './assets/lane-icons/Position_Gold-Bot.png';
+import jungleIcon from './assets/lane-icons/Position_Gold-Jungle.png';
+import midIcon from './assets/lane-icons/Position_Gold-Mid.png';
+import supportIcon from './assets/lane-icons/Position_Gold-Support.png';
+import topIcon from './assets/lane-icons/Position_Gold-Top.png';
 import './lanes.css';
 
 export const lanes = {
@@ -9,29 +14,16 @@ export const lanes = {
   fill: 'Fill',
 };
 
-const mapRoutes = {
-  top: 'M20 5H7L4 8v11',
-  mid: 'M5 19 19 5',
-  adc: 'M4 19h13l3-3V4',
-};
-
-const symbols = {
-  jungle: 'M12 2 15 8l-3 7-3-7 3-6ZM3 7l5 3 3 9-4-3L3 7Zm18 0-4 9-4 3 3-9 5-3Zm-9 13 2 2h-4l2-2Z',
-  support: 'M12 3 15 8l-3 5-3-5 3-5ZM2 7l6 3 2 4-5-2L2 7Zm20 0-3 5-5 2 2-4 6-3Zm-10 8 3 3-3 4-3-4 3-3Z',
-  fill: 'M12 2l3 4-3 3-3-3 3-4Zm10 10-4 3-3-3 3-3 4 3ZM12 22l-3-4 3-3 3 3-3 4ZM2 12l4-3 3 3-3 3-4-3Z',
-};
+const roleIcons = { top: topIcon, jungle: jungleIcon, mid: midIcon, adc: adcIcon, support: supportIcon };
 
 export function LaneIcon({ lane }) {
-  const route = Object.hasOwn(mapRoutes, lane) ? mapRoutes[lane] : null;
-  const symbol = Object.hasOwn(symbols, lane) ? symbols[lane] : symbols.fill;
+  if (Object.hasOwn(roleIcons, lane)) {
+    return <img className="lane-icon" src={roleIcons[lane]} width={72} height={72} alt="" aria-hidden="true" />;
+  }
 
   return (
     <svg className="lane-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      {route ? <>
-        <path d="M4 19V8l3-3h13v11l-3 3H4m1 0L19 5" fill="none" stroke="currentColor" strokeWidth="1.65"
-          strokeLinejoin="round" opacity=".38" />
-        <path d={route} fill="none" stroke="currentColor" strokeWidth="2.65" strokeLinecap="round" strokeLinejoin="round" />
-      </> : <path d={symbol} fill="currentColor" />}
+      <path d="M12 2l3 4-3 3-3-3 3-4Zm10 10-4 3-3-3 3-3 4 3ZM12 22l-3-4 3-3 3 3-3 4ZM2 12l4-3 3 3-3 3-4-3Z" fill="currentColor" />
     </svg>
   );
 }

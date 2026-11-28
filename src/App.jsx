@@ -313,7 +313,7 @@ function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot
           </div>
         )}
       </main>
-      <footer className="site-footer"><div><span className="footer-brand"><Swords size={16} /> RESENHA DRAFT</span><span>Projeto da comunidade, sem afiliação à Riot Games.</span></div></footer>
+      <footer className="site-footer"><div><span className="footer-brand"><Swords size={16} /> RESENHA DRAFT</span><span>Projeto da comunidade, sem patrocínio ou endosso da Riot Games. Ícones de rota © Riot Games.</span></div></footer>
       {notice && <div className="notice" role="alert"><CircleAlert size={18} /> <span>{notice}</span><button className="icon-button" onClick={() => setNotice('')} aria-label="Dispensar aviso"><X size={17} /></button></div>}
       {room && modal === 'invite' && <Invites room={room} invites={snapshot?.invites} onClose={() => setModal(null)} />}
       {room && modal === 'rename' && (
