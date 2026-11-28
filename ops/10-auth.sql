@@ -1,4 +1,5 @@
 CREATE SCHEMA IF NOT EXISTS auth AUTHORIZATION resenha_auth;
+ALTER ROLE resenha_auth IN DATABASE resenha SET search_path TO auth, public;
 
 DO $$
 BEGIN
@@ -13,6 +14,9 @@ BEGIN
     END IF;
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'supabase_auth_admin') THEN
         CREATE ROLE supabase_auth_admin NOLOGIN;
+    END IF;
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'postgres') THEN
+        CREATE ROLE postgres NOLOGIN;
     END IF;
 END
 $$;
