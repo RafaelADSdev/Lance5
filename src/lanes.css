@@ -1,0 +1,20 @@
+.lane-icon {
+  display: block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  font-size: 16px;
+}
+
+.lane-select { position: relative; display: block; min-width: 0; }
+
+.lane-select > .lane-icon {
+  position: absolute;
+  inset-inline-start: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--accent);
+  pointer-events: none;
+}
+
+.lane-select > .lane-icon + select { padding-inline-start: 34px; }

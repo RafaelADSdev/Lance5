@@ -149,7 +149,7 @@
   line-height: 1.25;
 }
 
-.roster-lane svg, .roster-captain svg { flex: none; }
+.roster-captain svg { flex: none; }
 .roster-lane--top { color: #e8bd8b; }
 .roster-lane--jungle { color: #9ee7bb; }
 .roster-lane--mid { color: #cdc2ff; }
@@ -451,7 +451,7 @@
 }
 
 @media (max-width: 360px) {
-  .roster-table .roster-lane svg { display: none; }
+  .roster-table .roster-lane .lane-icon { font-size: 13px; }
   .roster-profile-button > span:first-of-type { display: none; }
   .roster-dialog { padding: 14px; }
   .roster-form input:not([type="checkbox"]):not([type="file"]), .roster-form select { font-size: 1rem; }

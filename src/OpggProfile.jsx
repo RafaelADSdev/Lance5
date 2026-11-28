@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Activity, BarChart3, ChevronDown, CircleAlert, Clock3, History, LoaderCircle, Shield, Swords, Trophy } from 'lucide-react';
+import { LaneIcon, lanes } from './lanes.jsx';
 import './opgg-profile.css';
 
 const tabs = [
@@ -20,8 +21,8 @@ const queueLabels = {
 };
 
 const positions = {
-  TOP: 'Top', JUNGLE: 'Jungle', MID: 'Mid', MIDDLE: 'Mid',
-  ADC: 'ADC', BOTTOM: 'ADC', BOT: 'ADC', SUPPORT: 'Suporte', UTILITY: 'Suporte',
+  TOP: 'top', JUNGLE: 'jungle', MID: 'mid', MIDDLE: 'mid',
+  ADC: 'adc', BOTTOM: 'adc', BOT: 'adc', SUPPORT: 'support', UTILITY: 'support',
 };
 
 const maps = { SUMMONERS_RIFT: 'Summoner’s Rift', HOWLING_ABYSS: 'Howling Abyss', ARENA: 'Arena', TUTORIAL: 'Tutorial' };
@@ -413,7 +414,13 @@ function MatchRow({ match, endpoint, headers }) {
   const summary = (
     <>
       <span className="opgg-game-result"><strong className={result.className}>{result.label}</strong><small>{queueName(match.queue)}{date && ` · ${date}`}</small></span>
-      <span className="opgg-identity"><GameImage source={player.championImage} /><span className="opgg-played"><strong>{player.champion ?? (player.championId ? `Campeão ${player.championId}` : 'Campeão indisponível')}</strong>{position && <small>{position}</small>}</span></span>
+      <span className="opgg-identity">
+        <GameImage source={player.championImage} />
+        <span className="opgg-played">
+          <strong>{player.champion ?? (player.championId ? `Campeão ${player.championId}` : 'Campeão indisponível')}</strong>
+          {position && <small className="opgg-position"><LaneIcon lane={position} /> {lanes[position]}</small>}
+        </span>
+      </span>
       <span className="opgg-game-numbers"><strong className="opgg-scoreline" aria-label="Abates, mortes e assistências">{scoreLine(player)}</strong>{hasValue(match.durationSeconds) && <small><Clock3 size={12} aria-hidden="true" />{matchTime(match.durationSeconds)}</small>}</span>
     </>
   );

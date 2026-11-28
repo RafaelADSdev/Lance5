@@ -1,21 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  Activity, ArrowDownRight, Check, Coins, Compass, Crown, Crosshair, ExternalLink, GitFork,
-  ImagePlus, Layers, LoaderCircle, Pencil, Search, Shield, Swords,
+  Activity, Check, Coins, Crown, ExternalLink,
+  ImagePlus, LoaderCircle, Pencil, Search, Swords,
   Trash2, UserPlus, Users, X,
 } from 'lucide-react';
+import { LaneIcon, LaneSelect, lanes } from './lanes.jsx';
 import { OpggProfile } from './OpggProfile.jsx';
 import { roomHeaders } from './room.js';
 import './roster.css';
-
-const lanes = {
-  top: { label: 'Top', icon: Layers },
-  jungle: { label: 'Jungle', icon: GitFork },
-  mid: { label: 'Mid', icon: ArrowDownRight },
-  adc: { label: 'ADC', icon: Crosshair },
-  support: { label: 'Suporte', icon: Shield },
-  fill: { label: 'Fill', icon: Compass },
-};
 
 const teamSize = 5;
 
@@ -38,12 +30,12 @@ export function Avatar({ player, className = '' }) {
 }
 
 export function LaneBadge({ lane, fill }) {
-  const { label, icon: Icon } = lanes[lane] ?? lanes.fill;
+  const position = Object.hasOwn(lanes, lane) ? lane : 'fill';
 
   return (
-    <span className={`roster-lane roster-lane--${lane || 'fill'}`}>
-      <Icon size={14} aria-hidden="true" />
-      <span>{label}{fill && lane !== 'fill' ? ' + Fill' : ''}</span>
+    <span className={`roster-lane roster-lane--${position}`}>
+      <LaneIcon lane={position} />
+      <span>{lanes[position]}{fill && position !== 'fill' ? ' + Fill' : ''}</span>
     </span>
   );
 }
@@ -436,10 +428,7 @@ function PlayerForm({ existing, roomId, token, sessionToken, onClose, onSave }) 
         </div>
         <label className="roster-form__field">
           <span className="roster-form__label">Lane principal</span>
-          <select name="lane" value={lane} onChange={(event) => setLane(event.target.value)} required disabled={busy === 'save'}>
-            <option value="" disabled>Selecione uma lane</option>
-            {Object.entries(lanes).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          <LaneSelect value={lane} onChange={(event) => setLane(event.target.value)} disabled={busy === 'save'} />
         </label>
         <div className="roster-form__options">
           <label className="roster-form__option">

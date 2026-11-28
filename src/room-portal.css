@@ -199,7 +199,7 @@
 .room-portal__field { display: grid; min-width: 0; gap: 4px; color: var(--portal-frost); font-size: .78rem; font-weight: 800; }
 .room-portal__field > span:first-child > small { margin-inline-start: 4px; color: var(--portal-muted); font-size: .69rem; font-weight: 600; }
 
-.room-portal__field > input, .room-portal__field > select, .room-portal__input-wrap {
+.room-portal__field > input, .room-portal__field .lane-select > select, .room-portal__input-wrap {
   min-width: 0;
   min-height: 43px;
   border: 1px solid var(--portal-border);
@@ -208,7 +208,7 @@
   color: var(--portal-frost);
 }
 
-.room-portal__field > input, .room-portal__field > select, .room-portal__input-wrap input { width: 100%; padding-inline: 9px; font-size: .855rem; font-weight: 650; }
+.room-portal__field > input, .room-portal__field :where(.lane-select) > select, .room-portal__input-wrap input { width: 100%; padding-inline: 9px; font-size: .855rem; font-weight: 650; }
 .room-portal__field input::placeholder, .room-portal__field select:invalid { color: #a4b0c1; }
 .room-portal__field input:disabled, .room-portal__field select:disabled { opacity: .79; }
 
@@ -278,7 +278,7 @@
   .room-portal__rules li > span { font-size: .68rem; }
   .room-portal__rules svg { margin-bottom: 1px; }
   .room-portal__card { gap: 12px; padding: clamp(14px, 4vw, 21px); }
-  .room-portal__field > input, .room-portal__field > select, .room-portal__input-wrap input { font-size: 1rem; }
+  .room-portal__field > input, .room-portal__field .lane-select > select, .room-portal__input-wrap input { font-size: 1rem; }
   .room-portal--invite .room-portal__hero h1 em { display: inline; }
   .room-portal--invite .room-portal__hero h1 { font-size: clamp(43px, 9.55vw, 70px); }
 }

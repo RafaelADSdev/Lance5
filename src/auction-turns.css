@@ -538,7 +538,7 @@
 
 .draft-teams__slots li + li { border-top: 1px solid #343b45; }
 .draft-teams__slots .roster-lane { min-height: 18px; padding: 1px 3px; gap: 3px; font-size: 9px; }
-.draft-teams__slots .roster-lane svg { width: 11px; height: 11px; }
+.draft-teams__slots .roster-lane .lane-icon { font-size: 11px; }
 .draft-teams__slots li > small { color: var(--stage-gold); font-size: 9px; white-space: nowrap; }
 
 .draft-teams__member { display: flex; align-items: center; gap: 4px; min-width: 0; }

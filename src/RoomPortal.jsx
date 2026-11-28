@@ -1,11 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CircleAlert, Clock3, Coins, Eye, EyeOff, Gavel, Hash, History, Link2, LoaderCircle, LockKeyhole, Plus, Swords, Users } from 'lucide-react';
+import { LaneSelect } from './lanes.jsx';
 import './room-portal.css';
-
-const lanes = [
-  ['top', 'Top'], ['jungle', 'Jungle'], ['mid', 'Mid'],
-  ['adc', 'ADC'], ['support', 'Suporte'], ['fill', 'Fill'],
-];
 
 const roomRoles = { organizer: 'Organizador', captain: 'Capitão', player: 'Jogador', spectator: 'Espectador' };
 const roomCodePattern = '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{8}';
@@ -69,10 +65,7 @@ function RegistrationFields({ disabled }) {
         </label>
         <label className="room-portal__field">
           <span>Lane principal</span>
-          <select name="lane" value={lane} onChange={(event) => setLane(event.target.value)} required>
-            <option value="" disabled>Selecione</option>
-            {lanes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          <LaneSelect value={lane} onChange={(event) => setLane(event.target.value)} placeholder="Selecione" />
         </label>
       </div>
       <label className="room-portal__fill">

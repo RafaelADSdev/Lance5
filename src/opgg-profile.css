@@ -166,6 +166,8 @@
 .opgg-game-result small, .opgg-played small, .opgg-game-numbers small { color: var(--muted); line-height: 1.25; font-size: .72rem; }
 .opgg-game-numbers small { display: flex; align-items: center; gap: 4px; }
 .opgg-played strong { overflow-wrap: anywhere; }
+.opgg-position { display: flex; align-items: center; gap: 4px; }
+.opgg-position .lane-icon { color: var(--accent); font-size: 13px; }
 .opgg-scoreline { font-size: .78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .opgg-win { color: var(--opgg-win); }
 .opgg-loss { color: var(--opgg-loss); }
