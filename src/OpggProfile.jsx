@@ -127,13 +127,33 @@ function Metrics({ values, className = '' }) {
   if (!available.length) return null;
   return (
     <dl className={`opgg-metrics ${className}`}>
-      {available.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{typeof value === 'number' ? number(value) : value}</dd></div>)}
+      {available.map(([label, value, tone]) => (
+        <div key={label}><dt>{label}</dt><dd className={tone}>{typeof value === 'number' ? number(value) : value}</dd></div>
+      ))}
     </dl>
   );
 }
 
+function winLossMetrics({ wins, losses }) {
+  return [
+    ['Vitórias', wins, wins > 0 ? 'opgg-win' : undefined],
+    ['Derrotas', losses, losses > 0 ? 'opgg-loss' : undefined],
+  ];
+}
+
+function winRateTone({ winRate, games }) {
+  if (!Number.isFinite(winRate) || winRate === 50 || games === 0) return undefined;
+  return winRate > 50 ? 'opgg-win' : 'opgg-loss';
+}
+
+function winRateMetric(result) {
+  const rate = hasValue(result.winRate) ? percent(result.winRate) : undefined;
+  return ['Taxa de vitória', rate, winRateTone(result)];
+}
+
 function RankCard({ item }) {
   const rate = hasValue(item.winRate) ? Math.max(0, Math.min(100, item.winRate)) : undefined;
+  const tone = winRateTone(item);
   const status = [
     item.isHotStreak && 'Sequência de vitórias', item.isInactive && 'Inativo',
     item.isFreshBlood && 'Novo na divisão', item.isVeteran && 'Veterano na divisão',
@@ -142,11 +162,11 @@ function RankCard({ item }) {
     <article className="opgg-ranked-card">
       <h3><Trophy size={16} aria-hidden="true" /> {queueName(item.queue)}</h3>
       <div className="opgg-ranked-card__rank"><strong>{item.rank ?? 'Elo indisponível'}</strong>{hasValue(item.lp) && <span>{number(item.lp)} PDL</span>}</div>
-      <Metrics values={[[ 'Vitórias', item.wins ], [ 'Derrotas', item.losses ], ['Partidas', item.games]]} />
+      <Metrics values={[...winLossMetrics(item), ['Partidas', item.games]]} />
       {rate !== undefined && (
         <div className="opgg-ranked-card__rate">
-          <span>Taxa de vitória <strong>{percent(item.winRate)}</strong></span>
-          <div className="opgg-ranked-card__track" aria-hidden="true"><span style={{ width: `${rate}%` }} /></div>
+          <span>Taxa de vitória <strong className={tone}>{percent(item.winRate)}</strong></span>
+          <div className="opgg-ranked-card__track" aria-hidden="true"><span className={tone} style={{ width: `${rate}%` }} /></div>
         </div>
       )}
       {item.peak?.rank && <p className="opgg-ranked-card__peak">Melhor elo <strong>{item.peak.rank}</strong>{hasValue(item.peak.lp) && ` · ${number(item.peak.lp)} PDL`}</p>}
@@ -164,7 +184,13 @@ function HistoricalRank({ rank }) {
   return (
     <>
       {rankLabel(rank)}
-      {hasValue(rank?.wins) && hasValue(rank?.losses) && <small>{number(rank.wins)} V / {number(rank.losses)} D</small>}
+      {hasValue(rank?.wins) && hasValue(rank?.losses) && (
+        <small>
+          <span className={rank.wins > 0 ? 'opgg-win' : undefined}>{number(rank.wins)} V</span>
+          {' / '}
+          <span className={rank.losses > 0 ? 'opgg-loss' : undefined}>{number(rank.losses)} D</span>
+        </small>
+      )}
       {rank?.date && <small>{dateLabel(rank.date)}</small>}
     </>
   );
@@ -260,8 +286,7 @@ function Champion({ champion }) {
   const overview = (
     <>
       <span className="opgg-identity"><GameImage source={champion.image} /><strong className="opgg-row-name">{champion.name || `Campeão ${champion.id}`}</strong></span>
-      <Metrics values={[[ 'Partidas', champion.games ], ['Vitórias', champion.wins], ['Derrotas', champion.losses],
-        ['Taxa de vitória', hasValue(champion.winRate) ? percent(champion.winRate) : undefined], ['KDA', champion.kda]]} />
+      <Metrics values={[['Partidas', champion.games], ...winLossMetrics(champion), winRateMetric(champion), ['KDA', champion.kda]]} />
     </>
   );
 
@@ -287,8 +312,7 @@ function Champions({ data }) {
     <section className="opgg-content opgg-section">
       <h3><Shield size={17} aria-hidden="true" /> {heading}{data.queue && <span>{queueName(data.queue)}</span>}</h3>
       {data.summary && (
-        <Metrics className="opgg-metrics--summary" values={[[ 'Partidas', data.summary.games ], ['Vitórias', data.summary.wins], ['Derrotas', data.summary.losses],
-          ['Taxa de vitória', hasValue(data.summary.winRate) ? percent(data.summary.winRate) : undefined]]} />
+        <Metrics className="opgg-metrics--summary" values={[['Partidas', data.summary.games], ...winLossMetrics(data.summary), winRateMetric(data.summary)]} />
       )}
       <ul className="opgg-list" aria-label="Estatísticas por campeão">{champions.map((champion) => <Champion key={champion.id ?? champion.name} champion={champion} />)}</ul>
     </section>

@@ -91,9 +91,9 @@
 .opgg-ranked-card__rank > span { color: var(--muted); font: 700 .75rem var(--mono); }
 .opgg-ranked-card__rate { display: grid; gap: 5px; color: var(--muted); font-size: .75rem; }
 .opgg-ranked-card__rate > span { display: flex; justify-content: space-between; gap: 6px; }
-.opgg-ranked-card__rate strong { color: var(--accent); font-variant-numeric: tabular-nums; }
-.opgg-ranked-card__track { height: 4px; background: var(--accent-border); overflow: hidden; }
-.opgg-ranked-card__track span { display: block; height: 100%; background: var(--accent); }
+.opgg-ranked-card__rate strong { color: var(--opgg-result-color, var(--text)); font-variant-numeric: tabular-nums; }
+.opgg-ranked-card__track { height: 4px; background: var(--border); overflow: hidden; }
+.opgg-ranked-card__track span { display: block; height: 100%; background: var(--opgg-result-color, var(--quiet)); }
 .opgg-ranked-card__peak { color: var(--muted); font-size: .75rem; }
 .opgg-ranked-card__peak strong { margin-inline-start: 4px; color: var(--text); }
 
@@ -107,9 +107,9 @@
 
 .opgg-metrics > div { min-width: 0; overflow-wrap: anywhere; }
 .opgg-metrics dt { color: var(--muted); font-size: .69rem; line-height: 1.3; }
-.opgg-metrics dd { margin: 4px 0 0; color: var(--text); font: 700 .875rem/1.1 var(--mono); font-variant-numeric: tabular-nums; }
+.opgg-metrics dd { margin: 4px 0 0; color: var(--opgg-result-color, var(--text)); font: 700 .875rem/1.1 var(--mono); font-variant-numeric: tabular-nums; }
 .opgg-metrics--summary { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--accent-surface); }
-.opgg-metrics--summary dd { color: var(--accent); font-size: 1.03rem; }
+.opgg-metrics--summary dd { font-size: 1.03rem; }
 .opgg-champion-detail { display: grid; gap: 12px; border-top: 1px solid var(--border); padding: 12px; }
 .opgg-champion-detail h4 { margin: 0; color: var(--muted); font-size: .82rem; }
 .opgg-champion-detail > .opgg-metrics, .opgg-game-extra > .opgg-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr)); }
@@ -172,8 +172,8 @@
 .opgg-position { display: flex; align-items: center; gap: 4px; }
 .opgg-position .lane-icon { color: var(--accent); font-size: 13px; }
 .opgg-scoreline { font-size: .78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.opgg-win { color: var(--opgg-win); }
-.opgg-loss { color: var(--opgg-loss); }
+.opgg-win { --opgg-result-color: var(--opgg-win); color: var(--opgg-result-color); }
+.opgg-loss { --opgg-result-color: var(--opgg-loss); color: var(--opgg-result-color); }
 .opgg-game { border-inline-start: 3px solid var(--line-strong); }
 .opgg-game[data-result='opgg-win'] { border-inline-start-color: var(--opgg-win); }
 .opgg-game[data-result='opgg-loss'] { border-inline-start-color: var(--opgg-loss); }
