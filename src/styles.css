@@ -82,10 +82,11 @@ h1, h2, h3, p { margin: 0; }
 
 .top-bar { background: var(--surface); border-bottom: 1px solid var(--border); }
 .top-inner { width: min(var(--frame), calc(100% - 2 * var(--gutter))); margin: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: 72px; gap: 16px; }
-.brand { display: inline-flex; align-items: center; gap: 10px; justify-self: start; min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; }
-.brand-mark { width: 40px; height: 40px; display: grid; place-items: center; flex: none; color: #fff; border-radius: var(--radius); background: var(--accent); }
-.brand-type { display: block; white-space: nowrap; text-transform: uppercase; font: 800 29px/.91 var(--display); letter-spacing: .014em; }
-.brand-type em { color: var(--accent); font-style: normal; }
+.brand { justify-self: start; min-width: 0; padding: 0; border: 0; background: transparent; text-align: start; }
+.brand-identity { display: inline-flex; align-items: center; gap: var(--brand-gap, 9px); vertical-align: middle; }
+.brand-mark { width: var(--brand-mark-size, 40px); height: var(--brand-mark-size, 40px); flex: none; border-radius: var(--radius); }
+.brand-type { color: var(--text); white-space: nowrap; text-transform: uppercase; font: italic 800 var(--brand-type-size, 34px)/.9 var(--display); letter-spacing: -.012em; }
+.brand-type strong { color: var(--accent); font-weight: inherit; }
 .top-nav { align-self: stretch; display: flex; gap: clamp(10px, 1.6vw, 24px); }
 .top-nav button { display: flex; position: relative; align-items: center; justify-content: center; gap: 7px; min-height: 44px; background: transparent; border: 0; padding: 0 3px; color: var(--muted); white-space: nowrap; font-size: 13px; font-weight: 800; }
 .top-nav button:hover { color: var(--accent); }
@@ -160,8 +161,7 @@ h1, h2, h3, p { margin: 0; }
 .field input { width: 100%; min-height: 44px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); }
 .site-footer { border-top: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 11px; }
 .site-footer > div { min-height: 59px; display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; width: min(var(--frame), calc(100% - 2 * var(--gutter))); margin: auto; }
-.footer-brand { color: var(--text); font: 800 18px/1 var(--display); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.footer-brand svg { color: var(--accent); }
+.footer-brand { --brand-mark-size: 21px; --brand-type-size: 21px; --brand-gap: 6px; }
 .boot { display: grid; justify-items: center; align-content: center; gap: 10px; min-height: 330px; padding: 20px; text-align: center; color: var(--muted); }
 .boot h1 { font: 800 38px/1 var(--display); text-transform: uppercase; color: var(--text); }
 .boot > svg { color: var(--accent); }
@@ -209,9 +209,7 @@ h1, h2, h3, p { margin: 0; }
   .site-footer > div { flex-wrap: wrap; justify-content: flex-start; align-content: center; padding-block: 12px; }
 }
 @media (max-width: 480px) {
-  .brand { gap: 7px; }
-  .brand-mark { width: 34px; height: 34px; }
-  .brand-type { font-size: 24px; }
+  :root { --brand-mark-size: 34px; --brand-type-size: 29px; --brand-gap: 7px; }
   .top-actions { gap: 3px; }
   .top-actions .invite-button { width: 40px; padding-inline: 0; }
   .invite-button span, .room-code > svg, .room-menu:not(.account-menu) summary > svg { display: none; }
@@ -221,8 +219,7 @@ h1, h2, h3, p { margin: 0; }
   .rules-strip > div { padding-inline: 8px; }
 }
 @media (max-width: 355px) {
-  .brand-type { font-size: 19px; }
-  .brand-mark { width: 30px; height: 30px; }
+  :root { --brand-mark-size: 30px; --brand-type-size: 27px; }
   .top-actions .icon-button { min-width: 34px; }
   .top-nav button { gap: 5px; font-size: 12px; }
 }

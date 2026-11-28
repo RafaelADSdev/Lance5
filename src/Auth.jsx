@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { ArrowRight, CircleAlert, Eye, EyeOff, Link2, LoaderCircle, LockKeyhole, Mail, MailCheck, Swords } from 'lucide-react';
+import { ArrowRight, CircleAlert, Eye, EyeOff, Link2, LoaderCircle, LockKeyhole, Mail, MailCheck } from 'lucide-react';
+import { BrandIdentity } from './BrandIdentity.jsx';
+import { brandTitle } from './brand.js';
 import './auth.css';
 
 const AuthContext = createContext(null);
@@ -268,12 +270,13 @@ export function AuthScreen({ auth, invitePending = Boolean(roomIdFromPath()), on
   const loading = auth.status === 'loading';
   const unavailable = auth.status === 'unconfigured';
 
+  useEffect(() => { document.title = brandTitle('Acesso'); }, []);
+
   return (
     <div className="auth-shell">
       <div className="auth-panel">
         <header className="auth-brand">
-          <span className="brand-mark"><Swords size={23} strokeWidth={2.5} aria-hidden="true" /></span>
-          <span className="brand-type">RESENHA <em>DRAFT</em><small>LEAGUE OF LEGENDS</small></span>
+          <BrandIdentity />
         </header>
         <main className="auth-main">
           {loading || unavailable ? (

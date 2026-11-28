@@ -1,10 +1,10 @@
-# Resenha Draft
+# Lance 5
 
 Uma sala de leilão para montar os times de um campeonato de League of Legends entre amigos. Requer Node.js 22.12 ou mais recente.
 
 ## Jogar pela internet
 
-Abra [Resenha Draft na StayCloud](https://camp.srv1113578.stayx.cloud/). Em **Criar sala**, escolha um nome e uma senha. Informe seu nick, Riot ID no formato `Nome#TAG` e lane principal. Você entra como organizador e já aparece na lista de jogadores. O sistema gera um código aleatório para compartilhar com a galera.
+Abra [Lance 5 na StayCloud](https://camp.srv1113578.stayx.cloud/). Em **Criar sala**, escolha um nome e uma senha. Informe seu nick, Riot ID no formato `Nome#TAG` e lane principal. Você entra como organizador e já aparece na lista de jogadores. O sistema gera um código aleatório para compartilhar com a galera.
 
 Pelo link de convite, informe seu nick e Riot ID no formato `Nome#TAG`. Você entra como Fill e o organizador pode ajustar sua lane. Também é possível usar **Entrar em uma sala** com o código e a senha. Nesse fluxo, você escolhe a lane no cadastro e o Riot ID é opcional. O navegador guarda seu acesso à sala.
 
@@ -16,7 +16,7 @@ npm run build
 npm start
 ```
 
-Abra [Resenha Draft](http://127.0.0.1:4173/). As salas antigas com acesso por conta estão disponíveis em **Acessar salas antigas**. Esse fluxo usa `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`, com `AUTH_REQUIRED=true` onde o login legado é obrigatório.
+Abra [Lance 5](http://127.0.0.1:4173/). As salas antigas com acesso por conta estão disponíveis em **Acessar salas antigas**. Esse fluxo usa `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`, com `AUTH_REQUIRED=true` onde o login legado é obrigatório.
 
 1. Em **Convidar**, use **Copiar link** para enviar o convite de cadastro. Quem recebe esse link pode entrar na sala. Para convidar pelo código, compartilhe a senha junto. O navegador que criou a sala guarda o acesso de organizador.
 2. Em **Times**, o organizador pode escolher **Criar time**, definir um capitão e selecionar um escudo das ligas ou enviar uma logo própria. Também é possível definir capitães pela coroa em **Jogadores**, cadastrar jogadores manualmente, adicionar fotos e editar lanes. Escolha pelo menos dois capitães para liberar o leilão. A permissão de lance é associada ao capitão escolhido.
@@ -40,6 +40,6 @@ Para trabalhar no código, use `npm run dev`. Rode `npm test` para verificar o s
 
 ## Publicação automática
 
-Cada push na `main` inicia o workflow **Publicar Resenha Draft**. O GitHub Actions roda `npm ci`, testes e build antes de enviar o pacote à VPS por SSH. O servidor verifica o commit, a saúde do contêiner e a página antes de concluir a publicação. Em caso de falha, o script restaura a instância anterior.
+Cada push na `main` inicia a publicação. O GitHub Actions roda `npm ci`, testes e build antes de enviar o pacote à VPS por SSH. O servidor verifica o commit, a saúde do contêiner e a página antes de concluir a publicação. Em caso de falha, o script restaura a instância anterior.
 
 A configuração do Supabase Auth e do Traefik está em `ops/`. A VPS guarda a configuração em `/srv/resenha-draft/shared/.env` e as salas e fotos em `/srv/resenha-draft/shared/data`. O Supabase Auth usa um banco PostgreSQL e um volume dedicados ao campeonato.

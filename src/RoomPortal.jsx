@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, CircleAlert, Clock3, Coins, Eye, EyeOff, Gavel, Hash, History, Link2, LoaderCircle, LockKeyhole, Plus, Swords, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleAlert, Clock3, Coins, Eye, EyeOff, Gavel, Hash, History, Link2, LoaderCircle, LockKeyhole, Plus, Users } from 'lucide-react';
+import { BrandIdentity } from './BrandIdentity.jsx';
+import { brandTitle } from './brand.js';
 import { LaneSelect } from './lanes.jsx';
 import './room-portal.css';
 
@@ -163,10 +165,8 @@ export function RoomPortal({ roomId, quickInvite = false, rooms = [], onCreate, 
   const creating = mode === 'create';
 
   useEffect(() => {
-    const title = document.title;
-    document.title = 'Salas da resenha • Resenha Draft';
-    return () => { document.title = title; };
-  }, []);
+    document.title = brandTitle(roomId ? 'Convite de sala' : 'Salas');
+  }, [roomId]);
 
   useEffect(() => {
     setSelected(initialTab);
@@ -250,10 +250,7 @@ export function RoomPortal({ roomId, quickInvite = false, rooms = [], onCreate, 
     <div className={`room-portal${roomId ? ' room-portal--invite' : ''}`}>
       <a className="skip-link" href="#acesso" onClick={(event) => { event.preventDefault(); access.current.focus(); }}>Ir para o acesso à sala</a>
       <header className="room-portal__frame room-portal__top">
-        <div className="room-portal__brand">
-          <span className="brand-mark"><Swords size={21} strokeWidth={2} aria-hidden="true" /></span>
-          <span className="brand-type">Resenha <em>Draft</em></span>
-        </div>
+        <BrandIdentity />
         {roomId && onHome && <button type="button" className="room-portal__home" onClick={() => onHome()} disabled={Boolean(busy)}><ArrowLeft size={15} aria-hidden="true" /> Voltar ao início</button>}
       </header>
       <main className="room-portal__frame room-portal__main">

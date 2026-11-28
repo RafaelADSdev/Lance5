@@ -7,7 +7,6 @@
 
 .room-portal__frame { width: min(var(--frame), calc(100% - 2 * var(--gutter))); margin-inline: auto; }
 .room-portal__top { display: flex; align-items: center; justify-content: space-between; min-height: 73px; gap: 12px; border-bottom: 1px solid var(--line-strong); }
-.room-portal__brand { display: flex; align-items: center; gap: 10px; }
 .room-portal__home { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 6px 11px; background: var(--surface); color: var(--accent-bright); font-size: .76rem; font-weight: 800; white-space: nowrap; }
 .room-portal__home:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-surface); }
 
@@ -123,7 +122,6 @@
     background-image: linear-gradient(90deg, #091936f5 0%, #091936cf 37%, #0a1c3d55 76%, transparent),
       linear-gradient(0deg, #081933ab, transparent 49%), url('/resenha-stage.webp');
   }
-  .room-portal__top .brand-type { font-size: 21px; }
   .room-portal__home { padding-inline: 6px; font-size: .72rem; }
   .room-portal__tabs > button > svg, .room-portal__input-wrap > svg { display: none; }
 }

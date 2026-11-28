@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { BRAND_NAME } from './brand.js';
 
 const activeKey = 'resenha:active';
 const homeKey = 'resenha:home';
@@ -79,7 +80,7 @@ export async function request(path, { token, sessionToken, body, signal, etag } 
 let initialRoom;
 
 function createRoom(accountId, sessionToken) {
-  return request('/api/rooms', { sessionToken, body: { name: 'Resenha Draft' } }).then(({ data }) => {
+  return request('/api/rooms', { sessionToken, body: { name: BRAND_NAME } }).then(({ data }) => {
     const { roomId: id, token } = data;
     if (token) localStorage.setItem(scoped(localTokenKey(id), accountId), token);
     localStorage.setItem(scoped(homeKey, accountId), id);
@@ -234,7 +235,7 @@ export function useRoom({ accountId, sessionToken, entry } = {}) {
     const input = value.trim();
     const url = new URL(/^[0-9a-hjkmnp-tv-z]{8}$/i.test(input) ? '/sala/' + input : input, window.location.origin);
     const match = url.pathname.match(roomPath);
-    if (url.origin !== window.location.origin || !match) throw new Error('Informe o código da sala ou um convite do Resenha Draft.');
+    if (url.origin !== window.location.origin || !match) throw new Error(`Informe o código da sala ou um convite do ${BRAND_NAME}.`);
     const id = match[1].toUpperCase();
     const invite = new URLSearchParams(url.hash.slice(1)).get('convite');
     if (invite) sessionStorage.setItem(scoped(inviteKey(id), accountId), invite);

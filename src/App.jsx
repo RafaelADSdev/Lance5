@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, ChevronDown, CircleAlert, Clock3, Coins, Copy, Crown, DoorOpen, FlaskConical, Gavel, Link2, LoaderCircle,
-  LogOut, Pencil, Plus, Radio, Shield, Shuffle, Swords, Trophy, UserRound, Users, X,
+  LogOut, Pencil, Plus, Radio, Shield, Shuffle, Trophy, UserRound, Users, X,
 } from 'lucide-react';
 import { Auction } from './Auction.jsx';
 import { AuthProvider, AuthScreen, useAuth } from './Auth.jsx';
+import { BrandIdentity } from './BrandIdentity.jsx';
+import { BRAND_NAME, brandTitle } from './brand.js';
 import { PlayerDialog, PlayersView, TeamsView } from './Roster.jsx';
 import { RoomEntry } from './RoomEntry.jsx';
 import { listJoinedRooms, roomHeaders, roomInviteUrl, roomUrl, useRoom } from './room.js';
@@ -20,9 +22,8 @@ const viewerLabels = { captain: 'Capitão', player: 'Jogador', spectator: 'Espec
 
 function Brand({ onClick }) {
   return (
-    <button className="brand" onClick={onClick} aria-label="Resenha Draft, sala de leilão">
-      <span className="brand-mark"><Swords size={21} strokeWidth={2} aria-hidden="true" /></span>
-      <span className="brand-type">Resenha <em>Draft</em></span>
+    <button type="button" className="brand" onClick={onClick} aria-label={BRAND_NAME + ', sala de leilão'}>
+      <BrandIdentity />
     </button>
   );
 }
@@ -211,7 +212,7 @@ function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot
   const page = tabs.find((item) => item.id === tab);
   const liveAuction = tab === 'auction' && room?.status === 'live';
 
-  useEffect(() => { document.title = (user && !inRoom ? 'Minhas salas' : page.label) + ' • Resenha Draft'; }, [inRoom, page, user]);
+  useEffect(() => { document.title = brandTitle(user && !inRoom ? 'Minhas salas' : page.label); }, [inRoom, page, user]);
   useEffect(() => {
     if (room && viewer) onSnapshot?.({ id: room.id, name: room.name, role: viewer.role, demo: room.demo });
   }, [onSnapshot, room, viewer]);
@@ -317,7 +318,7 @@ function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot
           </div>
         )}
       </main>
-      <footer className="site-footer"><div><span className="footer-brand"><Swords size={16} /> RESENHA DRAFT</span><span>Projeto da comunidade, sem patrocínio ou endosso da Riot Games. Ícones de rota © Riot Games.</span></div></footer>
+      <footer className="site-footer"><div><span className="footer-brand"><BrandIdentity /></span><span>Projeto da comunidade, sem patrocínio ou endosso da Riot Games. Ícones de rota © Riot Games.</span></div></footer>
       {notice && <div className="notice" role="alert"><CircleAlert size={18} /> <span>{notice}</span><button className="icon-button" onClick={() => setNotice('')} aria-label="Dispensar aviso"><X size={17} /></button></div>}
       {room && modal === 'invite' && <Invites room={room} invites={snapshot?.invites} onClose={() => setModal(null)} />}
       {room && modal === 'rename' && (
