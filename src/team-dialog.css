@@ -1,5 +1,5 @@
 .roster-dialog.roster-dialog--team {
-  width: min(calc(100% - 32px), 640px);
+  width: min(calc(100% - 32px), 670px);
   padding: 0;
 }
 
@@ -23,8 +23,8 @@
   gap: 10px;
   margin: 0;
   border: 1px solid var(--roster-line);
-  border-radius: 6px;
-  padding: 10px;
+  border-radius: var(--radius);
+  padding: 12px;
 }
 
 .team-dialog__logos > legend { padding-inline: 4px; color: var(--roster-text); font-size: .87rem; font-weight: 800; }
@@ -37,9 +37,10 @@
   align-items: center;
   gap: 8px;
   border: 1px solid var(--roster-line);
-  border-radius: 5px;
-  padding: 6px;
-  background: linear-gradient(105deg, #1d2b41, var(--roster-field) 60%);
+  border-inline-start: 2px solid var(--accent-border);
+  border-radius: var(--radius);
+  padding: 8px;
+  background: var(--accent-surface);
 }
 
 .team-dialog__preview > .team-dialog__preview-logo {
@@ -75,7 +76,7 @@
   justify-items: center;
   gap: 4px;
   border: 1px solid var(--roster-line);
-  border-radius: 5px;
+  border-radius: var(--radius);
   padding: 6px 4px;
   background: var(--roster-field);
   color: var(--roster-text);
@@ -84,8 +85,8 @@
   line-height: 1.25;
 }
 
-.team-dialog__club:hover:not(:disabled) { border-color: var(--quiet); background: var(--raised); }
-.team-dialog__club[aria-pressed='true'] { border-color: var(--accent-border); background: var(--accent-surface); color: var(--accent-bright); }
+.team-dialog__club:hover:not(:disabled) { border-color: var(--line-strong); background: var(--raised); }
+.team-dialog__club[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-surface); color: var(--accent-bright); }
 .team-dialog__club:focus-visible { outline-offset: -2px; }
 .team-dialog__club > span:not(.team-dialog__club-logo) { overflow-wrap: anywhere; }
 .team-dialog__club > .team-dialog__club-logo { width: 42px; height: 42px; border: 0; background: transparent; }

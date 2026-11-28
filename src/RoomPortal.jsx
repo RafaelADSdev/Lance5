@@ -16,9 +16,10 @@ const auctionRules = [
 function PortalHero() {
   return (
     <section className="room-portal__hero" aria-labelledby="portal-heading">
-      <p className="room-portal__kicker">Leilão de League of Legends</p>
-      <h1 id="portal-heading">Monte seu <em>time.</em></h1>
-      <p className="room-portal__description">Reúna a galera e monte as equipes em um leilão de jogadores.</p>
+      <div className="room-portal__billboard">
+        <h1 id="portal-heading">Monte seu <em>time.</em></h1>
+        <p className="room-portal__description">Reúna a galera e monte as equipes em um leilão de League of Legends.</p>
+      </div>
       <ul className="room-portal__rules" aria-label="Regras do leilão">
         {auctionRules.map(({ icon: Icon, title, detail }) => (
           <li key={title}>
@@ -156,6 +157,7 @@ export function RoomPortal({ roomId, quickInvite = false, rooms = [], onCreate, 
   const [spectatorAllowed, setSpectatorAllowed] = useState(false);
   const id = useId();
   const mode = roomId ? 'join' : selected;
+  const access = useRef(null);
   const joinTab = useRef(null);
   const createTab = useRef(null);
   const creating = mode === 'create';
@@ -246,7 +248,7 @@ export function RoomPortal({ roomId, quickInvite = false, rooms = [], onCreate, 
 
   return (
     <div className={`room-portal${roomId ? ' room-portal--invite' : ''}`}>
-      <div className="room-portal__art" aria-hidden="true" />
+      <a className="skip-link" href="#acesso" onClick={(event) => { event.preventDefault(); access.current.focus(); }}>Ir para o acesso à sala</a>
       <header className="room-portal__frame room-portal__top">
         <div className="room-portal__brand">
           <span className="brand-mark"><Swords size={21} strokeWidth={2} aria-hidden="true" /></span>
@@ -256,7 +258,7 @@ export function RoomPortal({ roomId, quickInvite = false, rooms = [], onCreate, 
       </header>
       <main className="room-portal__frame room-portal__main">
         <PortalHero />
-        <div className="room-portal__column">
+        <div className="room-portal__column" id="acesso" ref={access} tabIndex={-1}>
           <section className="room-portal__card" aria-labelledby="portal-access-heading">
             {!roomId && (
               <div className="room-portal__tabs" role="tablist" aria-label="Acesso à sala" onKeyDown={navigateTabs}>

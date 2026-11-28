@@ -292,7 +292,7 @@ export function AuthScreen({ auth, invitePending = Boolean(roomIdFromPath()), on
           <span>Projeto da comunidade, sem afiliação à Riot Games.</span>
         </footer>
       </div>
-      <div className="auth-visual" aria-hidden="true"><img src="/draft-cover.webp" alt="" /></div>
+      <div className="auth-visual" aria-hidden="true"><img src="/resenha-stage.webp" alt="" /></div>
     </div>
   );
 }

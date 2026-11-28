@@ -6,6 +6,12 @@
   font-size: 16px;
 }
 
+img.lane-icon {
+  padding: 1px;
+  border-radius: 2px;
+  background: var(--arena);
+}
+
 .lane-select { position: relative; display: block; min-width: 0; }
 
 .lane-select > .lane-icon {

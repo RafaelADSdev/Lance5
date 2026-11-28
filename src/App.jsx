@@ -21,7 +21,7 @@ const viewerLabels = { captain: 'Capitão', player: 'Jogador', spectator: 'Espec
 function Brand({ onClick }) {
   return (
     <button className="brand" onClick={onClick} aria-label="Resenha Draft, sala de leilão">
-      <span className="brand-mark"><Swords size={21} strokeWidth={2} /></span>
+      <span className="brand-mark"><Swords size={21} strokeWidth={2} aria-hidden="true" /></span>
       <span className="brand-type">Resenha <em>Draft</em></span>
     </button>
   );
@@ -205,6 +205,7 @@ function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const content = useRef(null);
   const room = snapshot?.room;
   const viewer = snapshot?.viewer;
   const page = tabs.find((item) => item.id === tab);
@@ -280,14 +281,17 @@ function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot
 
   return (
     <>
+      <a className="skip-link" href="#main" onClick={(event) => { event.preventDefault(); content.current.focus(); }}>Ir para o conteúdo</a>
       <Header room={room} viewer={viewer} tab={tab} setTab={navigate} onInvite={() => setModal('invite')} onRename={() => { setName(room.name); setModal('rename'); }} onNew={() => entry ? showRooms('create') : onPortal('create')} user={user} passwordRoom={Boolean(entry)} onRooms={showRooms} onSignOut={() => void auth.signOut().catch((error) => setNotice(error.message))} />
-      <main className="page-shell" id="main">
+      <main className="page-shell" id="main" ref={content} tabIndex={-1}>
         {room ? <>
           <div className={'page-heading' + (liveAuction ? ' page-heading-live' : '')}>
             <div>
-              <p className="eyebrow"><Trophy size={14} /> {room.name}</p>
               <h1>{page.label}</h1>
-              {!liveAuction && <p className="page-description">{page.description}</p>}
+              <div className="page-context">
+                <p className="room-label"><Trophy size={14} aria-hidden="true" /> {room.name}</p>
+                {!liveAuction && <p className="page-description">{page.description}</p>}
+              </div>
             </div>
             <div className="heading-actions">
               {room.demo && <button className="button secondary compact" disabled={switching} onClick={() => void returnHome()}><ArrowLeft size={16} /> Voltar à minha sala</button>}

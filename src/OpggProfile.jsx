@@ -212,12 +212,15 @@ function LadderHistory({ history }) {
 function Overview({ data }) {
   const ranked = data.ranked ?? (hasValue(data.rank) ? [{ ...data, queue: 'SOLORANKED' }] : []);
   const updated = dateLabel(data.updatedAt, dateTimes);
+  const metadata = [['Nível', data.level], ['Posição no ranking', data.ladder?.rank], ['Jogadores no ranking', data.ladder?.total]];
   return (
     <div className="opgg-content">
-      <div className="opgg-overview-meta">
-        <Metrics values={[[ 'Nível', data.level ], ['Posição no ranking', data.ladder?.rank], ['Jogadores no ranking', data.ladder?.total]]} />
-        {updated && <p>Dados de {updated}</p>}
-      </div>
+      {(updated || metadata.some(([, value]) => hasValue(value))) && (
+        <div className="opgg-overview-meta">
+          <Metrics values={metadata} />
+          {updated && <p>Dados de {updated}</p>}
+        </div>
+      )}
       {ranked.length ? <div className="opgg-ranked">{ranked.map((item, index) => <RankCard key={item.queue ?? index} item={item} />)}</div>
         : <EmptySection>O OP.GG não retornou dados das filas ranqueadas.</EmptySection>}
       <SeasonHistory seasons={data.seasons ?? []} />
@@ -425,10 +428,10 @@ function MatchRow({ match, endpoint, headers }) {
     </>
   );
 
-  if (!match.id || !match.createdAt) return <li className="opgg-game opgg-game--static">{summary}</li>;
+  if (!match.id || !match.createdAt) return <li className="opgg-game opgg-game--static" data-result={result.className}>{summary}</li>;
 
   return (
-    <li className="opgg-game">
+    <li className="opgg-game" data-result={result.className}>
       <details className="opgg-fold" onToggle={(event) => { if (event.currentTarget.open) setRequested(true); }}>
         <summary>{summary}<ChevronDown size={15} className="opgg-caret" aria-hidden="true" /></summary>
         <div className="opgg-game-extra">

@@ -24,6 +24,8 @@ Abra [Resenha Draft](http://127.0.0.1:4173/). As salas antigas com acesso por co
 4. Cada lote começa com **10 segundos**. Os capitães dão lances na ordem da tela, da esquerda para a direita e depois de volta. Cada lance válido reinicia o relógio. **Passar a vez** avança a ordem e mantém o tempo restante. O organizador pode agir pelo capitão da vez.
 5. Quando o relógio zera, o maior lance vence automaticamente. Se ninguém deu lance, o jogador vai por sorteio para um time com vaga, sem gastar moedas. Abra **Times** para ver as escalações. O organizador pode editar o nome e o escudo de cada time pelo lápis, inclusive depois do leilão.
 
+Na tela do leilão, ative **Som** para ouvir o início dos lotes, os lances, os últimos três segundos e o resultado. A preferência fica salva no navegador.
+
 O servidor guarda salas e fotos em `.data/`. Para compartilhar na mesma rede, copie `.env.example` para `.env`, altere `HOST` para `0.0.0.0` e reinicie. Abra a sala pelo IP do computador na rede antes de copiar os convites. Para amigos fora da rede, execute o servidor em um endereço acessível ao grupo e use armazenamento persistente.
 
 ## Riot API e OP.GG
