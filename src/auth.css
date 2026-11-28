@@ -218,3 +218,12 @@
   .auth-spinner { animation: none; }
   .auth-submit { transition: none; }
 }
+.auth-back {
+  display: block;
+  border: 0;
+  padding: 0;
+  margin-bottom: 8px;
+  background: transparent;
+  color: var(--accent);
+  text-align: left;
+}

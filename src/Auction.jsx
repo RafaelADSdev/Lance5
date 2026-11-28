@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowDownRight, ArrowRight, ChevronLeft, ChevronRight, Clock3, Coins, Crown, Gavel, Play,
+  ArrowDownRight, ArrowRight, ChevronLeft, ChevronRight, Clock3, Coins, Crown, Gavel, Link2, Play,
   SkipForward, Trophy, Users, UserRoundPlus,
 } from 'lucide-react';
 import { Avatar, LaneBadge } from './Roster.jsx';
@@ -9,7 +9,7 @@ import './auction-turns.css';
 const teamSize = 5;
 const lotDurationMs = 10_000;
 
-function Spotlight({ room, viewer, onAdd, onTeams, onAction, busy }) {
+function Spotlight({ room, viewer, onAdd, onInvite, onTeams, onAction, busy }) {
   const organizer = viewer.role === 'organizer';
   const count = room.players.length - room.teams.length;
   const ready = room.teams.length >= 2 && count > 0 && count <= room.teams.length * (teamSize - 1);
@@ -25,6 +25,9 @@ function Spotlight({ room, viewer, onAdd, onTeams, onAction, busy }) {
   } else if (organizer && ready) {
     button = <button className="button primary" disabled={busy} onClick={() => onAction({ type: 'start' })}><Play size={17} /> Sortear e iniciar <ArrowRight size={16} /></button>;
     instruction = 'A ordem dos jogadores será sorteada. O relógio volta a 10 segundos a cada lance.';
+  } else if (organizer && room.access === 'password' && !room.demo && room.players.length === 0) {
+    button = <button className="button primary" onClick={onInvite}><Link2 size={17} /> Convidar jogadores <ArrowRight size={16} /></button>;
+    instruction = 'Compartilhe o código e a senha. A galera se cadastra ao entrar na sala.';
   } else if (organizer) {
     button = <button className="button primary" onClick={onAdd}>{room.players.length ? <Users size={17} /> : <UserRoundPlus size={17} />} {room.players.length ? 'Gerenciar jogadores' : 'Cadastrar jogadores'} <ArrowRight size={16} /></button>;
     instruction = 'Cadastre a galera e escolha pelo menos dois capitães para liberar o leilão.';
@@ -203,7 +206,7 @@ function Results({ room, find }) {
   );
 }
 
-export function Auction({ room, clockOffset = 0, viewer, onAdd, onTeams, onAction, busy }) {
+export function Auction({ room, clockOffset = 0, viewer, onAdd, onInvite, onTeams, onAction, busy }) {
   const players = new Map(room.players.map((player) => [player.id, player]));
   const find = (id) => players.get(id);
   const current = find(room.currentId);
@@ -212,7 +215,7 @@ export function Auction({ room, clockOffset = 0, viewer, onAdd, onTeams, onActio
     <div className="arena">
       {room.status === 'live' && current ?
         <Lot key={current.id} room={room} clockOffset={clockOffset} player={current} find={find} viewer={viewer} onAction={onAction} busy={busy} /> :
-        <Spotlight room={room} viewer={viewer} onAdd={onAdd} onTeams={onTeams} onAction={onAction} busy={busy} />}
+        <Spotlight room={room} viewer={viewer} onAdd={onAdd} onInvite={onInvite} onTeams={onTeams} onAction={onAction} busy={busy} />}
       <aside className="arena-side" aria-label="Capitães e arremates">
         <Captains room={room} find={find} onTeams={onTeams} />
         <Results room={room} find={find} />

@@ -5,7 +5,7 @@ const homeKey = 'resenha:home';
 const demoKey = 'resenha:demo';
 const localTokenKey = (id) => 'resenha:organizer:' + id;
 const inviteKey = (id) => 'resenha:invite:' + id;
-const roomPath = /^\/sala\/([0-9a-hjkmnp-tv-z]{8})\/?$/i;
+export const roomPath = /^\/sala\/([0-9a-hjkmnp-tv-z]{8})\/?$/i;
 const scoped = (key, accountId) => accountId ? key + ':' + accountId : key;
 
 function savedToken(id, accountId) {
@@ -35,10 +35,15 @@ function readLocation(accountId) {
   return { id, token: savedToken(id, accountId) || legacyOwner || '' };
 }
 
-async function request(path, { token, sessionToken, body, signal, etag } = {}) {
+export function roomHeaders(token, sessionToken) {
   const headers = {};
   if (token) headers.Authorization = 'Bearer ' + token;
   if (sessionToken) headers['X-Resenha-Session'] = sessionToken;
+  return headers;
+}
+
+export async function request(path, { token, sessionToken, body, signal, etag } = {}) {
+  const headers = roomHeaders(token, sessionToken);
   if (body) headers['Content-Type'] = 'application/json';
   if (etag) headers['If-None-Match'] = etag;
   const timeout = AbortSignal.timeout(10_000);
@@ -82,12 +87,14 @@ export async function listJoinedRooms(sessionToken, signal) {
   return data.rooms;
 }
 
-export function useRoom({ accountId, sessionToken } = {}) {
-  const [location, setLocation] = useState(() => readLocation(accountId));
+export function useRoom({ accountId, sessionToken, entry } = {}) {
+  const passwordRoom = Boolean(entry);
+  const [location, setLocation] = useState(() => entry ? { id: entry.id, token: entry.token } : readLocation(accountId));
   const [snapshot, setSnapshot] = useState(null);
   const [connectionError, setConnectionError] = useState('');
   const [accessNote, setAccessNote] = useState('');
   const [switching, setSwitching] = useState(false);
+  const [accessExpired, setAccessExpired] = useState(false);
   const current = useRef(location);
   const session = useRef(sessionToken);
   session.current = sessionToken;
@@ -102,22 +109,23 @@ export function useRoom({ accountId, sessionToken } = {}) {
     setAccessNote('');
     setLocation(next);
     if (next && !accountId) localStorage.setItem(activeKey, next.id);
-    const url = next ? roomUrl(next.id) : '/';
+    const url = next ? roomUrl(next.id) : accountId ? '/salas-antigas' : '/';
     if (replace) window.history.replaceState(null, '', url);
     else window.history.pushState(null, '', url);
   }, [accountId]);
 
   useEffect(() => {
+    if (passwordRoom) return;
     function onPop() {
       const next = readLocation(accountId);
       if (next?.id !== current.current?.id || next?.token !== current.current?.token) switchTo(next, true);
     }
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, [accountId, switchTo]);
+  }, [accountId, switchTo, passwordRoom]);
 
   useEffect(() => {
-    if (location || accountId) return;
+    if (location || accountId || passwordRoom) return;
     let ignore = false;
     initialRoom ||= createRoom(false).finally(() => { initialRoom = null; });
     initialRoom.then((next) => {
@@ -126,7 +134,7 @@ export function useRoom({ accountId, sessionToken } = {}) {
       if (!ignore) setConnectionError(error.message);
     });
     return () => { ignore = true; };
-  }, [accountId, location, switchTo]);
+  }, [accountId, location, switchTo, passwordRoom]);
 
   const accept = useCallback(({ data, clockOffset }) => {
     if (!data || data.room.id !== current.current?.id) return;
@@ -153,6 +161,13 @@ export function useRoom({ accountId, sessionToken } = {}) {
         }
       } catch (error) {
         if (!controller.signal.aborted && requestNumber === activeRequest.current) {
+          if (passwordRoom && (error.status === 404 || ['ROOM_SESSION_REQUIRED', 'ROOM_SESSION_INVALID'].includes(error.code))) {
+            setSnapshot(null);
+            setConnectionError(error.message);
+            setAccessExpired(true);
+            controller.abort();
+            return;
+          }
           const rejectedInvite = ['INVITE_INVALID', 'INVITE_CLAIMED', 'ROOM_ROLE_CONFLICT'].includes(error.code) ||
             (!accountId && error.status === 401);
           if (rejectedInvite && location.token) {
@@ -178,7 +193,7 @@ export function useRoom({ accountId, sessionToken } = {}) {
 
     void refresh();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [accountId, location, accept, switchTo, live]);
+  }, [accountId, location, accept, switchTo, live, passwordRoom]);
 
   const act = useCallback(async (body) => {
     const from = current.current;
@@ -222,6 +237,6 @@ export function useRoom({ accountId, sessionToken } = {}) {
     switchTo({ id, token: savedToken(id, accountId) });
   }
 
-  return { snapshot, token: location?.token, act, connectionError, accessNote, openRoom, switching, enterRoom,
+  return { snapshot, token: location?.token, act, connectionError, accessNote, accessExpired, openRoom, switching, enterRoom,
     inRoom: Boolean(location), leaveRoom: () => switchTo(null) };
 }

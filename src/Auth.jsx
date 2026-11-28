@@ -264,7 +264,7 @@ function AuthForm({ auth, invitePending }) {
   );
 }
 
-export function AuthScreen({ auth, invitePending = Boolean(roomIdFromPath()) }) {
+export function AuthScreen({ auth, invitePending = Boolean(roomIdFromPath()), onBack }) {
   const loading = auth.status === 'loading';
   const unavailable = auth.status === 'unconfigured';
 
@@ -287,7 +287,10 @@ export function AuthScreen({ auth, invitePending = Boolean(roomIdFromPath()) }) 
             </div>
           ) : <AuthForm auth={auth} invitePending={invitePending} />}
         </main>
-        <footer className="auth-footer">Projeto da comunidade, sem afiliação à Riot Games.</footer>
+        <footer className="auth-footer">
+          {onBack && <button type="button" className="auth-back" onClick={() => onBack()}>Voltar para salas por código</button>}
+          <span>Projeto da comunidade, sem afiliação à Riot Games.</span>
+        </footer>
       </div>
       <div className="auth-visual" aria-hidden="true"><img src="/draft-cover.webp" alt="" /></div>
     </div>

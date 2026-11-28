@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Activity, ArrowDownRight, Check, Coins, Compass, Crown, Crosshair, ExternalLink, GitFork,
   ImagePlus, Layers, LoaderCircle, Pencil, Search, Shield, Swords,
   Trash2, UserPlus, Users, X,
 } from 'lucide-react';
 import { OpggProfile } from './OpggProfile.jsx';
+import { roomHeaders } from './room.js';
 import './roster.css';
 
 const lanes = {
@@ -131,7 +132,8 @@ function opggUrl(riotId) {
   return `https://op.gg/pt/lol/summoners/br/${name}-${tag}`;
 }
 
-function ProfileDialog({ roomId, player, sessionToken, onClose }) {
+function ProfileDialog({ roomId, player, token, sessionToken, onClose }) {
+  const headers = useMemo(() => roomHeaders(token, sessionToken), [token, sessionToken]);
   return (
     <DialogFrame className="roster-dialog--opgg" title="Perfil no OP.GG" onClose={onClose}>
       <div className="roster-profile">
@@ -144,13 +146,13 @@ function ProfileDialog({ roomId, player, sessionToken, onClose }) {
             Abrir no OP.GG <ExternalLink size={15} aria-hidden="true" />
           </a>
         </header>
-        <OpggProfile roomId={roomId} player={player} token={sessionToken} />
+        <OpggProfile roomId={roomId} player={player} headers={headers} />
       </div>
     </DialogFrame>
   );
 }
 
-export function PlayersView({ room, viewer, sessionToken, onEdit, onRemove }) {
+export function PlayersView({ room, viewer, token, sessionToken, busy, onEdit, onSetCaptain, onRemove }) {
   const canEdit = viewer?.role === 'organizer' && room.status === 'setup';
   const [removeId, setRemoveId] = useState(null);
   const [profileId, setProfileId] = useState(null);
@@ -200,6 +202,11 @@ export function PlayersView({ room, viewer, sessionToken, onEdit, onRemove }) {
                 {canEdit && (
                   <td className="roster-table__actions">
                     <div>
+                      <button className={'roster-icon-button' + (player.captain ? ' roster-icon-button--captain' : '')} type="button"
+                        onClick={() => onSetCaptain(player)} disabled={busy} title={player.captain ? 'Retirar capitania' : 'Tornar capitão'}
+                        aria-label={player.captain ? `Retirar capitania de ${player.nick}` : `Tornar ${player.nick} capitão`}>
+                        <Crown size={16} aria-hidden="true" />
+                      </button>
                       <button className="roster-icon-button" type="button" onClick={() => onEdit(player)} aria-label={`Editar ${player.nick}`}>
                         <Pencil size={16} aria-hidden="true" />
                       </button>
@@ -217,7 +224,7 @@ export function PlayersView({ room, viewer, sessionToken, onEdit, onRemove }) {
         <RosterEmpty icon={Users} title="Nenhum jogador cadastrado" description={canEdit ? 'Cadastre a galera e marque quem vai ser capitão.' : 'Aguardando o cadastro dos participantes.'} />
       )}
       {selectedForRemoval && canEdit && <RemoveDialog player={selectedForRemoval} onClose={() => setRemoveId(null)} onRemove={onRemove} />}
-      {selectedProfile?.riotId && <ProfileDialog key={selectedProfile.id + ':' + selectedProfile.riotId} roomId={room.id} player={selectedProfile} sessionToken={sessionToken} onClose={() => setProfileId(null)} />}
+      {selectedProfile?.riotId && <ProfileDialog key={selectedProfile.id + ':' + selectedProfile.riotId} roomId={room.id} player={selectedProfile} token={token} sessionToken={sessionToken} onClose={() => setProfileId(null)} />}
     </section>
   );
 }
@@ -332,10 +339,7 @@ function PlayerForm({ existing, roomId, token, sessionToken, onClose, onSave }) 
 
     try {
       const query = new URLSearchParams({ riotId: value, room: roomId });
-      const headers = {};
-      if (token) headers.Authorization = 'Bearer ' + token;
-      if (sessionToken) headers['X-Resenha-Session'] = sessionToken;
-      const response = await fetch(`/api/riot/profile?${query}`, { headers });
+      const response = await fetch(`/api/riot/profile?${query}`, { headers: roomHeaders(token, sessionToken) });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result) throw new Error(result?.error || 'Não foi possível consultar o perfil da Riot.');
       setRiotId(result.riotId);

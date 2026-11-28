@@ -64,10 +64,10 @@ function gameResult(result) {
   return { label: 'Resultado indisponível', className: '' };
 }
 
-async function getProfile(endpoint, token, signal) {
+async function getProfile(endpoint, headers, signal) {
   let response;
   try {
-    response = await fetch(endpoint, { signal, headers: token ? { 'X-Resenha-Session': token } : undefined });
+    response = await fetch(endpoint, { signal, headers });
   } catch (error) {
     if (signal.aborted) throw error;
     throw new Error('A conexão com a sala foi interrompida.');
@@ -78,19 +78,19 @@ async function getProfile(endpoint, token, signal) {
   return data;
 }
 
-function useProfile(endpoint, token) {
+function useProfile(endpoint, headers) {
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    getProfile(endpoint, token, controller.signal).then((data) => {
+    getProfile(endpoint, headers, controller.signal).then((data) => {
       if (!controller.signal.aborted) setResult({ endpoint, attempt, data });
     }).catch((error) => {
       if (!controller.signal.aborted) setResult({ endpoint, attempt, error: error.message });
     });
     return () => controller.abort();
-  }, [endpoint, token, attempt]);
+  }, [endpoint, headers, attempt]);
 
   return {
     ...(result?.endpoint === endpoint && result.attempt === attempt ? result : {}),
@@ -389,8 +389,8 @@ function Scoreboard({ team }) {
   );
 }
 
-function MatchDetails({ endpoint, token }) {
-  const { data, error, retry } = useProfile(endpoint, token);
+function MatchDetails({ endpoint, headers }) {
+  const { data, error, retry } = useProfile(endpoint, headers);
   if (!data) return <SectionState error={error} retry={retry} message="Consultando o placar…" />;
   const match = data.match;
   if (!match?.teams?.length) return <EmptySection>O placar detalhado está indisponível para esta partida.</EmptySection>;
@@ -403,7 +403,7 @@ function MatchDetails({ endpoint, token }) {
   );
 }
 
-function MatchRow({ match, endpoint, token }) {
+function MatchRow({ match, endpoint, headers }) {
   const [requested, setRequested] = useState(false);
   const player = match.player ?? {};
   const result = gameResult(player.result);
@@ -428,33 +428,33 @@ function MatchRow({ match, endpoint, token }) {
           <Metrics values={[[ 'Elo médio', match.averageRank ], ['Mapa', match.map && (maps[match.map] ?? readableCode(match.map))], ...combatValues(player)]} />
           <PlayerLoadout player={player} />
           <ScoreTimeline timeline={player.opScoreTimeline} />
-          {requested && <MatchDetails endpoint={`${endpoint}?${detailQuery}`} token={token} />}
+          {requested && <MatchDetails endpoint={`${endpoint}?${detailQuery}`} headers={headers} />}
         </div>
       </details>
     </li>
   );
 }
 
-function Matches({ data, endpoint, token }) {
+function Matches({ data, endpoint, headers }) {
   const matches = data.matches ?? [];
   if (!matches.length) return <EmptySection>Nenhuma partida recente disponível no OP.GG.</EmptySection>;
   return (
     <section className="opgg-content opgg-section">
       <h3><Swords size={17} aria-hidden="true" /> Partidas recentes <span>{matches.length}</span></h3>
-      <ul className="opgg-list" aria-label="Partidas recentes">{matches.map((match, index) => <MatchRow key={match.id ?? index} match={match} endpoint={endpoint} token={token} />)}</ul>
+      <ul className="opgg-list" aria-label="Partidas recentes">{matches.map((match, index) => <MatchRow key={match.id ?? index} match={match} endpoint={endpoint} headers={headers} />)}</ul>
     </section>
   );
 }
 
-function ProfilePanel({ view, endpoint, token }) {
-  const { data, error, retry } = useProfile(`${endpoint}?view=${view}`, token);
+function ProfilePanel({ view, endpoint, headers }) {
+  const { data, error, retry } = useProfile(`${endpoint}?view=${view}`, headers);
   if (!data) return <SectionState error={error} retry={retry} message="Consultando o OP.GG…" />;
   if (view === 'champions') return <Champions data={data} />;
-  if (view === 'matches') return <Matches data={data} endpoint={endpoint} token={token} />;
+  if (view === 'matches') return <Matches data={data} endpoint={endpoint} headers={headers} />;
   return <Overview data={data} />;
 }
 
-export function OpggProfile({ roomId, player, token }) {
+export function OpggProfile({ roomId, player, headers }) {
   const [active, setActive] = useState('overview');
   const [visited, setVisited] = useState(() => new Set(['overview']));
   const tabId = useId();
@@ -492,7 +492,7 @@ export function OpggProfile({ roomId, player, token }) {
       </div>
       {tabs.map(({ id }) => (
         <div key={id} id={`${tabId}-${id}-panel`} role="tabpanel" className="opgg-panel" aria-labelledby={`${tabId}-${id}`} hidden={active !== id} tabIndex={0}>
-          {visited.has(id) && <ProfilePanel key={`${endpoint}/${id}`} view={id} endpoint={endpoint} token={token} />}
+          {visited.has(id) && <ProfilePanel key={`${endpoint}/${id}`} view={id} endpoint={endpoint} headers={headers} />}
         </div>
       ))}
     </div>

@@ -8,6 +8,7 @@ import { applyAction, createRoom, findMembership, getViewer, requireOrganizer, s
 import { createSupabaseAuth } from './auth.mjs';
 import { HttpError } from './errors.mjs';
 import * as opggService from './opgg.mjs';
+import { createPasswordRooms } from './password-rooms.mjs';
 import { createRiotLookup } from './riot.mjs';
 import { createStore, normalizeRoomId } from './store.mjs';
 
@@ -130,7 +131,7 @@ async function serveSite(req, res, pathname, distDirectory) {
 }
 
 function roomSnapshot(req, res, record, viewer, serverTime) {
-  const etag = `W/"v2-${record.room.id}-${record.revision}-${viewer.role}-${viewer.captainId ?? ''}"`;
+  const etag = `W/"v2-${record.room.id}-${record.revision}-${viewer.role}-${viewer.playerId ?? viewer.captainId ?? ''}"`;
   const headers = {
     'Cache-Control': 'private, no-cache',
     ETag: etag,
@@ -196,6 +197,12 @@ export function createAppServer({
 } = {}) {
   const store = createStore(dataDirectory);
   const auctionClock = createAuctionClock(store, clock);
+  const passwordRooms = createPasswordRooms(store);
+
+  async function roomAccountId(id, session) {
+    if (store.get(id).room.access === 'password') return undefined;
+    return (await auth.authenticate(session))?.id;
+  }
 
   const server = createServer(async (req, res) => {
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -219,10 +226,16 @@ export function createAppServer({
         return;
       }
 
+      if (pathname === '/api/password-rooms' && req.method === 'POST') {
+        const input = await readJson(req);
+        json(res, 201, await passwordRooms.create(input, req.socket.remoteAddress));
+        return;
+      }
+
       if (pathname === '/api/rooms' && req.method === 'POST') {
         const input = await readJson(req);
         const user = await auth.authenticate(session);
-        json(res, 201, createRoom(store, input, user?.id));
+        json(res, 201, createRoom(store, input, { userId: user?.id }));
         return;
       }
 
@@ -233,9 +246,9 @@ export function createAppServer({
       }
 
       if (pathname === '/api/riot/profile' && req.method === 'GET') {
-        const user = await auth.authenticate(session);
         const id = normalizeRoomId(url.searchParams.get('room'));
-        requireOrganizer(getViewer(store, store.get(id), authorization, user?.id));
+        const userId = await roomAccountId(id, session);
+        requireOrganizer(getViewer(store, store.get(id), authorization, userId));
         json(res, 200, await lookupRiot(url.searchParams.get('riotId')));
         return;
       }
@@ -244,20 +257,30 @@ export function createAppServer({
       if (roomRoute) {
         const id = normalizeRoomId(roomRoute[1]);
         const route = roomRoute[2] ?? '';
+        if (route === '/access' && req.method === 'GET') {
+          const { room } = store.get(id);
+          json(res, 200, { mode: room.access === 'password' ? 'password' : 'legacy' });
+          return;
+        }
+        if (route === '/join' && req.method === 'POST') {
+          const input = await readJson(req);
+          json(res, 201, await passwordRooms.join(id, input, req.socket.remoteAddress));
+          return;
+        }
         if (route === '/actions' && req.method === 'POST') {
           const action = await readJson(req);
-          const user = await auth.authenticate(session);
+          const userId = await roomAccountId(id, session);
           const { record, serverTime } = auctionClock.refresh(id);
-          const viewer = getViewer(store, record, authorization, user?.id);
+          const viewer = getViewer(store, record, authorization, userId);
           const result = applyAction(store, record, viewer, action, serverTime);
           auctionClock.watch(record);
           json(res, 200, result);
           return;
         }
         if (!route && req.method === 'GET') {
-          const user = await auth.authenticate(session);
+          const userId = await roomAccountId(id, session);
           const { record, serverTime } = auctionClock.refresh(id);
-          roomSnapshot(req, res, record, getViewer(store, record, authorization, user?.id), serverTime);
+          roomSnapshot(req, res, record, getViewer(store, record, authorization, userId), serverTime);
           return;
         }
         if (route.startsWith('/photos/') && ['GET', 'HEAD'].includes(req.method)) {
@@ -267,9 +290,9 @@ export function createAppServer({
         }
         const opggRoute = /^\/players\/([0-9a-f-]{36})\/opgg$/.exec(route);
         if (opggRoute && req.method === 'GET') {
-          const user = await auth.authenticate(session);
+          const userId = await roomAccountId(id, session);
           const record = store.get(id);
-          getViewer(store, record, authorization, user?.id);
+          getViewer(store, record, authorization, userId);
           const player = record.room.players.find(({ id: playerId }) => playerId === opggRoute[1]);
           if (!player) throw new HttpError(404, 'Jogador não encontrado.');
           if (!player.riotId) throw new HttpError(409, 'Vincule um Riot ID ao jogador para consultar o OP.GG.');

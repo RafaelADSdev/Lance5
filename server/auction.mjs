@@ -5,6 +5,7 @@ import { hash, token } from './store.mjs';
 const STARTING_BALANCE = 25;
 const TEAM_SIZE = 5;
 const MAX_PLAYERS = 60;
+const MAX_SPECTATOR_SESSIONS = 140;
 const LOT_MS = 10_000;
 const LANES = new Set(['top', 'jungle', 'mid', 'adc', 'support', 'fill']);
 const DEMO_PLAYERS = [
@@ -28,6 +29,14 @@ function roomName(value, defaultName) {
   return value.trim();
 }
 
+function playerNick(value) {
+  const nick = typeof value === 'string' ? value.trim() : '';
+  if (!nick || nick.length > 32 || /[\p{Cc}]/u.test(nick)) {
+    throw new HttpError(400, 'Informe um nick com até 32 caracteres.');
+  }
+  return nick;
+}
+
 function prepareTeams(record) {
   const captains = record.room.players.filter((player) => player.captain);
   record.room.teams = captains.map((player) => ({
@@ -35,6 +44,7 @@ function prepareTeams(record) {
     balance: STARTING_BALANCE,
     players: [],
   }));
+  if (record.room.access === 'password') return;
   record.auth.captains = Object.fromEntries(captains.map(({ id }) => [
     id, record.auth.captains[id] ?? token(),
   ]));
@@ -44,7 +54,7 @@ function prepareTeams(record) {
     .map(({ id }) => [id, memberships[id]]));
 }
 
-export function createRoom(store, input, userId = null) {
+export function createRoom(store, input, { userId = null, password } = {}) {
   const id = store.nextId();
   const organizerToken = token();
   const demo = input.demo === true;
@@ -60,7 +70,7 @@ export function createRoom(store, input, userId = null) {
   const record = {
     room: {
       id,
-      name: roomName(input.name, demo ? 'Demonstração da Resenha' : 'Leilão da Resenha'),
+      name: roomName(input.name, password ? undefined : (demo ? 'Demonstração da Resenha' : 'Leilão da Resenha')),
       demo,
       status: 'setup',
       players,
@@ -78,6 +88,12 @@ export function createRoom(store, input, userId = null) {
     turn: null,
     revision: 1,
   };
+  if (password) {
+    record.room.access = 'password';
+    record.room.organizerNick = playerNick(input.nick);
+    record.auth.password = password;
+    record.auth.roomSessions = {};
+  }
   prepareTeams(record);
   store.save(record);
   return { roomId: id, token: organizerToken };
@@ -102,7 +118,24 @@ export function findMembership(record, userId) {
   return captain ? { role: 'captain', captainId: captain[0] } : null;
 }
 
+function getRoomSessionViewer(record, authorization) {
+  if (!authorization) throw new HttpError(401, 'Entre na sala com o código e a senha.', 'ROOM_SESSION_REQUIRED');
+  const key = /^Bearer ([\w-]{43})$/i.exec(authorization)?.[1];
+  if (key) {
+    const fingerprint = hash(key);
+    if (fingerprint === record.auth.organizerHash) return { role: 'organizer' };
+    const playerId = record.auth.roomSessions[fingerprint];
+    if (playerId === null) return { role: 'spectator' };
+    const player = playerId && record.room.players.find(({ id }) => id === playerId);
+    if (player) {
+      return player.captain ? { role: 'captain', playerId, captainId: playerId } : { role: 'player', playerId };
+    }
+  }
+  throw new HttpError(401, 'Seu acesso a esta sala é inválido ou foi removido.', 'ROOM_SESSION_INVALID');
+}
+
 export function getViewer(store, record, authorization, userId) {
+  if (record.room.access === 'password') return getRoomSessionViewer(record, authorization);
   const membership = findMembership(record, userId);
   if (!authorization) return membership ?? { role: 'spectator' };
 
@@ -132,7 +165,7 @@ export function getViewer(store, record, authorization, userId) {
 export function snapshot(record, viewer, serverTime) {
   const room = { ...record.room, queue: [], upcomingCount: record.room.queue.length };
   const result = { room, viewer, revision: record.revision, serverTime };
-  if (viewer.role === 'organizer') result.invites = { captains: record.auth.captains };
+  if (viewer.role === 'organizer' && room.access !== 'password') result.invites = { captains: record.auth.captains };
   return result;
 }
 
@@ -167,10 +200,7 @@ function upsertPlayer(store, record, player) {
     throw new HttpError(400, 'Informe os dados do jogador.');
   }
 
-  const nick = typeof player.nick === 'string' ? player.nick.trim() : '';
-  if (!nick || nick.length > 32 || /[\p{Cc}]/u.test(nick)) {
-    throw new HttpError(400, 'Informe um nick com até 32 caracteres.');
-  }
+  const nick = playerNick(player.nick);
   if (!LANES.has(player.lane)) {
     throw new HttpError(400, 'Escolha a lane principal do jogador.');
   }
@@ -181,6 +211,11 @@ function upsertPlayer(store, record, player) {
   }
   if (existing === -1 && room.players.length >= MAX_PLAYERS) {
     throw new HttpError(409, 'A sala já atingiu o limite de 60 jogadores.');
+  }
+  if (room.access === 'password' && room.players.some((other) =>
+    other.id !== player.id && other.nick.toLocaleLowerCase('pt-BR') === nick.toLocaleLowerCase('pt-BR'),
+  )) {
+    throw new HttpError(409, 'Já existe um jogador com este nick nesta sala.', 'ROOM_NICK_TAKEN');
   }
 
   const riotId = player.riotId ? parseRiotId(player.riotId).riotId : '';
@@ -202,6 +237,32 @@ function upsertPlayer(store, record, player) {
   if (existing === -1) room.players.push(result);
   else room.players[existing] = result;
   prepareTeams(record);
+  return result;
+}
+
+export function joinPasswordRoom(store, record, input) {
+  const { room, auth } = record;
+  let playerId = null;
+  if (input.spectator === true) {
+    if (Object.values(auth.roomSessions).filter((member) => member === null).length >= MAX_SPECTATOR_SESSIONS) {
+      throw new HttpError(409, 'A sala atingiu o limite de espectadores.', 'ROOM_ACCESS_LIMIT');
+    }
+  } else {
+    if (room.status !== 'setup') {
+      throw new HttpError(409, 'O leilão já começou. Você pode entrar como espectador.', 'ROOM_REGISTRATION_CLOSED');
+    }
+    const player = input.player;
+    if (!player || typeof player !== 'object' || Array.isArray(player)) {
+      throw new HttpError(400, 'Informe os dados do jogador.');
+    }
+    const { nick, riotId, photo, lane, fill } = player;
+    playerId = upsertPlayer(store, record, { nick, riotId, photo, lane, fill, captain: false }).id;
+    record.revision += 1;
+  }
+  const privateToken = token();
+  auth.roomSessions[hash(privateToken)] = playerId;
+  store.save(record);
+  return { roomId: room.id, token: privateToken };
 }
 
 function removePlayer(record, playerId) {
@@ -209,6 +270,11 @@ function removePlayer(record, playerId) {
   const index = record.room.players.findIndex(({ id }) => id === playerId);
   if (index === -1) throw new HttpError(404, 'Jogador não encontrado.');
   record.room.players.splice(index, 1);
+  if (record.auth.roomSessions) {
+    for (const [fingerprint, joinedPlayerId] of Object.entries(record.auth.roomSessions)) {
+      if (joinedPlayerId === playerId) delete record.auth.roomSessions[fingerprint];
+    }
+  }
   prepareTeams(record);
 }
 
@@ -265,8 +331,7 @@ function startAuction(record, now) {
 }
 
 function requireTurn(room, viewer, action) {
-  if (viewer.role === 'spectator' ||
-      (viewer.role === 'captain' && action.captainId !== viewer.captainId)) {
+  if (viewer.role !== 'organizer' && (viewer.role !== 'captain' || action.captainId !== viewer.captainId)) {
     throw new HttpError(403, 'Apenas capitães podem agir pelo próprio time.');
   }
   if (room.status !== 'live') throw new HttpError(409, 'O leilão não está em andamento.');
