@@ -1,47 +1,96 @@
-# Lance 5
+<div align="center">
+  <img src="public/lance5-mark.png" width="72" height="72" alt="" />
+  <h1>Lance 5</h1>
+  <p><strong>Monte os times da sua resenha de League of Legends em um leilão ao vivo.</strong></p>
+  <p>
+    <a href="https://camp.srv1113578.stayx.cloud/"><strong>Abrir o Lance 5</strong></a>
+    · <a href="#como-jogar">Como jogar</a>
+    · <a href="#rodar-localmente">Rodar localmente</a>
+  </p>
+</div>
 
-Uma sala de leilão para montar os times de um campeonato de League of Legends entre amigos. Requer Node.js 22.12 ou mais recente.
+![Leilão do Lance 5 com jogador em destaque, maior lance, cronômetro, escalações e resultados dos lotes](docs/auction-preview.webp)
 
-## Jogar pela internet
+*Leilão de exemplo com participantes fictícios.*
 
-Abra [Lance 5 na StayCloud](https://camp.srv1113578.stayx.cloud/). Em **Criar sala**, escolha um nome e o tipo de acesso. **Privada** é a opção padrão e pede senha. Uma sala **Aberta** aparece na lista pública durante as inscrições e aceita jogadores sem senha. Informe seu nick, Riot ID no formato `Nome#TAG` e lane principal. Você entra como organizador e já aparece na lista de jogadores. O sistema gera um código aleatório para compartilhar com a galera.
+## Como jogar
 
-Pelo link de convite, informe seu nick e Riot ID no formato `Nome#TAG`. Você entra como Fill e o organizador pode ajustar sua lane. Também é possível usar a lista de **Salas abertas** ou entrar pelo código, com senha quando a sala exigir. Nesse fluxo, você escolhe a lane no cadastro e o Riot ID é opcional. O navegador guarda seu acesso à sala.
+1. **Crie a sala.** Escolha um nome e a visibilidade. Cadastre seu nick, Riot ID no formato `Nome#TAG` e lane principal. Você entra como organizador e já aparece na lista de jogadores.
+2. **Chame a galera.** Sala **Aberta** aparece no diretório durante as inscrições e aceita entrada sem senha. Sala **Privada** pede senha para entrar pelo código. Pelo link de convite que o organizador copia em **Convidar**, basta preencher nick e Riot ID. Quem entra por esse link começa como Fill e pode ter a lane ajustada pelo organizador.
+3. **Defina os capitães.** Em **Jogadores**, cadastre a galera e use a coroa para marcar os capitães. Em **Times**, crie equipes com escudos da LPL, LCK, LEC, CBLOL, LCS e APAC, ou envie uma imagem própria. Para iniciar, a sala precisa de pelo menos dois capitães, um jogador para leiloar e vagas para todos.
+4. **Faça o draft.** Clique em **Sortear e iniciar**. Depois do último lote, abra **Times** para ver as escalações, os preços pagos e o saldo dos capitães. O organizador pode editar o nome e o escudo das equipes pelo lápis, inclusive depois do leilão.
 
-## Abrir a sala
+Quem entra pelo código, pelo diretório ou pelo link comum da sala escolhe a lane no cadastro. Nesses caminhos, o Riot ID é opcional. O navegador guarda o acesso, inclusive o de organizador.
 
-```powershell
-npm install
-npm run build
-npm start
+## Regras do leilão
+
+| Regra | Como funciona |
+| :--- | :--- |
+| **25 moedas por capitão** | O lance começa em 1 moeda. O teto reserva 1 moeda para cada vaga que sobraria no time após a compra. |
+| **5 jogadores por time** | Cada equipe tem um capitão e até quatro jogadores selecionados no leilão. |
+| **Fila sorteada** | A ordem fica oculta. O leilão revela um jogador por vez. |
+| **10 segundos por lote** | Cada lance válido reinicia o relógio. **Passar a vez** avança a ordem sem reiniciar a contagem. |
+| **Turnos em ida e volta** | Os capitães seguem a ordem da tela, da esquerda para a direita e de volta. O organizador pode agir pelo capitão da vez. |
+| **Arremate ou sorteio** | Quando o tempo acaba, o maior lance vence. Se ninguém deu lance, o jogador vai por sorteio para um time com vaga, por 0 moedas. |
+
+O botão **Som** no placar ativa os efeitos dos lances, dos últimos três segundos e dos resultados. A preferência fica salva no navegador. Quando o leilão de uma sala aberta começa, ela sai do diretório e o link continua disponível para quem quiser acompanhar como espectador.
+
+## Riot ID e perfil no OP.GG
+
+- Use **Buscar ícone** com um Riot ID do servidor BR para importar a imagem de perfil pelo Data Dragon. O servidor dá preferência à Riot API quando há uma chave válida e usa o OP.GG quando a chave está ausente ou quando a integração da Riot está indisponível. [Riot Developer Portal](https://developer.riotgames.com/docs/lol)
+- Abra o perfil de um jogador cadastrado para ver as filas ranqueadas, o histórico de elo, os campeões da temporada e até 20 partidas recentes com placar detalhado, conforme os dados disponíveis. O botão **Abrir no OP.GG** leva ao perfil completo. [Documentação do OP.GG MCP](https://github.com/opgginc/opgg-mcp/blob/main/README.pt-BR.md)
+- As cinco rotas usam os ícones Gold da Riot. O Fill usa o ícone Specialist. [Ícones de posições da Riot](https://developer.riotgames.com/docs/lol#working-with-lol-apis_icons-and-emblems) · [Specialist na League of Legends Wiki](https://wiki.leagueoflegends.com/en-us/File:Specialist_icon.png)
+
+## Rodar localmente
+
+Você precisa do **Node.js 22.12 ou superior** e do **npm**.
+
+```sh
+git clone https://github.com/RafaelADSdev/camp.git
+cd camp
+npm ci
+npm run dev
 ```
 
-Abra [Lance 5](http://127.0.0.1:4173/). As salas antigas com acesso por conta estão disponíveis em **Acessar salas antigas**. Esse fluxo usa `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`, com `AUTH_REQUIRED=true` onde o login legado é obrigatório.
+Abra o endereço que o Vite imprimir no terminal, normalmente [http://localhost:5173/](http://localhost:5173/). O Vite encaminha as chamadas da interface para a API Node.js.
 
-1. Em **Convidar**, use **Copiar link** para enviar o convite de cadastro. Quem recebe esse link pode entrar na sala. Para convidar pelo código em uma sala protegida, compartilhe também a senha. O navegador que criou a sala guarda o acesso de organizador.
-2. Em **Times**, o organizador pode escolher **Criar time**, definir um capitão e selecionar um escudo das ligas ou enviar uma logo própria. Também é possível definir capitães pela coroa em **Jogadores**, cadastrar jogadores manualmente, adicionar fotos e editar lanes. Escolha pelo menos dois capitães para liberar o leilão. A permissão de lance é associada ao capitão escolhido.
-3. Clique em **Sortear e iniciar**. A ordem fica oculta e o leilão revela os jogadores um por vez. Cada capitão recebe 25 moedas e pode arrematar até quatro jogadores. O lance começa em uma moeda, sobe de moeda em moeda ou mais e preserva uma moeda para cada vaga restante.
-4. Cada lote começa com **10 segundos**. Os capitães dão lances na ordem da tela, da esquerda para a direita e depois de volta. Cada lance válido reinicia o relógio. **Passar a vez** avança a ordem e mantém o tempo restante. O organizador pode agir pelo capitão da vez.
-5. Quando o relógio zera, o maior lance vence automaticamente. Se ninguém deu lance, o jogador vai por sorteio para um time com vaga, sem gastar moedas. Abra **Times** para ver as escalações. O organizador pode editar o nome e o escudo de cada time pelo lápis, inclusive depois do leilão.
+| Comando | O que faz |
+| :--- | :--- |
+| `npm run dev` | Inicia a interface e reinicia a API quando os arquivos do servidor mudam. |
+| `npm test` | Roda os testes automatizados do servidor. |
+| `npm run build` | Gera a interface compilada em `dist/`. |
+| `npm start` | Serve a interface compilada e a API em [http://127.0.0.1:4173/](http://127.0.0.1:4173/) com a configuração padrão. |
 
-Na tela do leilão, ative **Som** para ouvir o início dos lotes, os lances, os últimos três segundos e o resultado. A preferência fica salva no navegador.
+### Configuração opcional
 
-O servidor guarda salas e fotos em `.data/`. Para compartilhar na mesma rede, copie `.env.example` para `.env`, altere `HOST` para `0.0.0.0` e reinicie. Abra a sala pelo IP do computador na rede antes de copiar os convites. Para amigos fora da rede, execute o servidor em um endereço acessível ao grupo e use armazenamento persistente.
+O fluxo por código e convite funciona com os padrões do projeto. Para personalizar a instalação, copie o [`.env.example`](.env.example) para `.env`.
 
-## Riot API e OP.GG
+| Variável | Uso |
+| :--- | :--- |
+| `HOST` e `PORT` | Endereço e porta da API Node.js. Os padrões são `127.0.0.1` e `4173`. |
+| `ROOM_DATA_DIR` | Diretório de salas e fotos. O padrão é `.data/`. |
+| `RIOT_API_KEY` | Chave opcional para a busca de perfis pela Riot API. Fica no servidor. |
+| `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` | Habilitam o login em **Acessar salas antigas**. Use `AUTH_REQUIRED=true` nas instalações que exigem autenticação nesse fluxo legado. |
 
-Os ícones de Top, Jungle, Mid, ADC e Suporte são da série Gold do pacote de posições ranqueadas distribuído pela Riot Games. [Arquivos oficiais para desenvolvedores](https://developer.riotgames.com/docs/lol#working-with-lol-apis_icons-and-emblems)
+Para jogar com amigos na mesma rede, defina `HOST=0.0.0.0`, rode `npm run build` e `npm start`, e abra o endereço da máquina na rede antes de copiar os convites.
 
-O Fill usa o ícone Specialist. [League of Legends Wiki](https://wiki.leagueoflegends.com/en-us/images/Specialist_icon.png)
+## Estrutura do projeto
 
-Use **Buscar ícone** com o Riot ID completo, como `Nick#TAG`, para importar a imagem oficial do perfil brasileiro pelo Data Dragon. Com uma `RIOT_API_KEY` válida no `.env`, a busca dá preferência à API da Riot. Quando a chave está ausente, expirada ou o serviço está indisponível, o OP.GG MCP localiza o perfil. [Riot Developer Portal](https://developer.riotgames.com/docs/portal#api-keys) · [Documentação de League of Legends](https://developer.riotgames.com/docs/lol)
+A interface em **React** consulta o estado da sala pela API HTTP. O servidor **Node.js** valida os turnos, controla o cronômetro e encerra os lotes mesmo sem espectadores conectados. As salas e os arquivos enviados ficam em disco. O **Supabase Auth** atende ao acesso por conta das salas antigas.
 
-Depois de cadastrar um jogador com Riot ID, abra o perfil na lista de jogadores para consultar as filas ranqueadas, o histórico de elo, os campeões da temporada e até 20 partidas recentes com placar detalhado. A ficha mostra os dados disponíveis no MCP oficial do OP.GG para o servidor BR. O botão **Abrir no OP.GG** leva ao perfil completo no site. [OP.GG MCP](https://op.gg/pt/open-source/opgg-mcp)
+| Caminho | Conteúdo |
+| :--- | :--- |
+| [`src/`](src/) | Portal, cadastro, placar, jogadores, times e perfis. |
+| [`server/`](server/) | Rotas HTTP, salas, regras do leilão, integrações e testes. |
+| [`public/`](public/) | Identidade visual, arte do portal e escudos. |
+| [`ops/`](ops/) | Configuração do Supabase Auth e do Traefik. |
 
-Para trabalhar no código, use `npm run dev`. Rode `npm test` para verificar o servidor.
+## Publicação na VPS
 
-## Publicação automática
+Cada push na `main` dispara o [workflow de publicação](.github/workflows/deploy.yml). O GitHub Actions instala as dependências, roda os testes e compila a interface antes de enviar a versão para a StayCloud. O [script de deploy](scripts/deploy-vps.sh) testa a nova versão e confere o HTML e o commit em `/api/health`. Se a troca falhar, ele restaura a instância anterior.
 
-Cada push na `main` inicia a publicação. O GitHub Actions roda `npm ci`, testes e build antes de enviar o pacote à VPS por SSH. O servidor verifica o commit, a saúde do contêiner e a página antes de concluir a publicação. Em caso de falha, o script restaura a instância anterior.
+As salas e as fotos ficam no volume persistente da aplicação. O PostgreSQL atende ao Supabase Auth, provisionado separadamente da publicação do código.
 
-A configuração do Supabase Auth e do Traefik está em `ops/`. A VPS guarda a configuração em `/srv/resenha-draft/shared/.env` e as salas e fotos em `/srv/resenha-draft/shared/data`. O Supabase Auth usa um banco PostgreSQL e um volume dedicados ao campeonato.
+---
+
+Projeto de comunidade. League of Legends e os ícones de rota pertencem à Riot Games. Os escudos pertencem às respectivas equipes.
