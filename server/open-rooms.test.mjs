@@ -16,7 +16,7 @@ test('public rooms enroll without a password and leave the directory when the au
   let server;
   let origin;
   async function start() {
-    server = createAppServer({ dataDirectory: directory, auth });
+    server = createAppServer({ dataDirectory: directory, auth, lookupRiot: async () => null });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     origin = `http://127.0.0.1:${server.address().port}`;

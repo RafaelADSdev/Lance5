@@ -69,6 +69,8 @@
 .room-portal__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .room-portal__field { display: grid; min-width: 0; gap: 4px; color: var(--text); font-size: .79rem; font-weight: 800; }
 .room-portal__field > span:first-child > small { margin-inline-start: 4px; color: var(--muted); font-size: .69rem; font-weight: 600; }
+.room-portal__riot { display: grid; gap: 4px; }
+.room-portal__riot p { color: var(--muted); font-size: .74rem; line-height: 1.4; }
 .room-portal__field > input, .room-portal__field .lane-select > select, .room-portal__input-wrap { min-width: 0; min-height: 44px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface-deep); color: var(--text); }
 .room-portal__field > input, .room-portal__field :where(.lane-select) > select, .room-portal__input-wrap input { width: 100%; padding-inline: 10px; font-size: .875rem; font-weight: 650; }
 .room-portal__field input::placeholder, .room-portal__field select:invalid { color: var(--quiet); }

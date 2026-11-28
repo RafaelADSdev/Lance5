@@ -80,7 +80,8 @@ function turnAction(room, type, extra = {}) {
 test('organizers can create teams during setup and edit their identity throughout the draft', async (testContext) => {
   const directory = await mkdtemp(join(tmpdir(), 'resenha-team-'));
   const clock = fakeClock();
-  let app = await startServer(directory, createRiotLookup(), clock);
+  const lookupRiot = async () => null;
+  let app = await startServer(directory, lookupRiot, clock);
   testContext.after(async () => {
     await app.close();
     await rm(directory, { recursive: true, force: true });
@@ -152,7 +153,7 @@ test('organizers can create teams during setup and edit their identity throughou
   assert.deepEqual(Buffer.from(await media.arrayBuffer()), Buffer.from(PIXEL, 'base64'));
 
   await app.close();
-  app = await startServer(directory, createRiotLookup(), clock);
+  app = await startServer(directory, lookupRiot, clock);
   const persisted = (await roomRequest()).data.room.teams[1];
   assert.deepEqual(persisted, { captainId: captain.id, balance: 25, players: [], name: 'Time final', logo });
   const started = await action({ type: 'start' });

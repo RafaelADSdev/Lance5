@@ -37,7 +37,7 @@ O botão **Som** no placar ativa os efeitos dos lances, dos últimos três segun
 
 ## Riot ID e perfil no OP.GG
 
-- Use **Buscar ícone** com um Riot ID do servidor BR para importar a imagem de perfil pelo Data Dragon. O servidor dá preferência à Riot API quando há uma chave válida e usa o OP.GG quando a chave está ausente ou quando a integração da Riot está indisponível. [Riot Developer Portal](https://developer.riotgames.com/docs/lol)
+- Ao criar uma sala ou entrar com um Riot ID do servidor BR, o Lance 5 busca o ícone do perfil em segundo plano após o cadastro. O organizador também pode usar **Buscar ícone** ao cadastrar ou editar um jogador. A busca dá preferência à Riot API quando há uma chave válida, usa o OP.GG quando a chave está ausente ou a Riot está indisponível e carrega o ícone pelo Data Dragon. [Riot Developer Portal](https://developer.riotgames.com/docs/lol)
 - Abra o perfil de um jogador cadastrado para ver as filas ranqueadas, o histórico de elo, os campeões da temporada e até 20 partidas recentes com placar detalhado, conforme os dados disponíveis. O botão **Abrir no OP.GG** leva ao perfil completo. [Documentação do OP.GG MCP](https://github.com/opgginc/opgg-mcp/blob/main/README.pt-BR.md)
 - As cinco rotas usam os ícones Gold da Riot. O Fill usa o ícone Specialist. [Ícones de posições da Riot](https://developer.riotgames.com/docs/lol#working-with-lol-apis_icons-and-emblems) · [Specialist na League of Legends Wiki](https://wiki.leagueoflegends.com/en-us/File:Specialist_icon.png)
 

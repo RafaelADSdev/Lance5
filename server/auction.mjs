@@ -63,7 +63,7 @@ export function openRoomSummary(room) {
   return { id: room.id, name: room.name, playerCount: room.players.length };
 }
 
-export function createRoom(store, input, { userId = null, password, open = false } = {}) {
+export function createRoom(store, input, { userId = null, password, open = false, onRegistered } = {}) {
   const id = store.nextId();
   const organizerToken = token();
   const sessionRoom = open || Boolean(password);
@@ -98,6 +98,7 @@ export function createRoom(store, input, { userId = null, password, open = false
     turn: null,
     revision: 1,
   };
+  let organizer;
   if (sessionRoom) {
     record.room.access = 'password';
     if (open) {
@@ -107,13 +108,14 @@ export function createRoom(store, input, { userId = null, password, open = false
       record.auth.password = password;
     }
     record.auth.roomSessions = {};
-    const organizer = upsertPlayer(store, record, participantProfile(input.player), { requireRiotId: true });
+    organizer = upsertPlayer(store, record, participantProfile(input.player), { requireRiotId: true });
     record.room.organizerNick = organizer.nick;
     record.auth.organizerPlayerId = organizer.id;
   } else {
     prepareTeams(record);
   }
   store.save(record);
+  if (organizer) onRegistered?.(id, organizer);
   return { roomId: id, token: organizerToken };
 }
 
@@ -299,7 +301,7 @@ function upsertPlayer(store, record, player, { requireRiotId = false } = {}) {
     id: player.id ?? randomUUID(),
     nick,
     riotId,
-    photo: store.savePhoto(player.photo, room.id),
+    photo: player.photo === undefined ? (room.players[existing]?.photo ?? '') : store.savePhoto(player.photo, room.id),
     lane: player.lane,
     fill: player.lane === 'fill' || player.fill === true,
     captain: player.captain === true,
@@ -319,9 +321,9 @@ function participantProfile(player) {
   return { nick, riotId, lane, fill };
 }
 
-export function joinPasswordRoom(store, record, input, { invited = false } = {}) {
+export function joinPasswordRoom(store, record, input, { invited = false, onRegistered } = {}) {
   const { room, auth } = record;
-  let playerId = null;
+  let member;
   if (input.spectator === true) {
     if (Object.values(auth.roomSessions).filter((member) => member === null).length >= MAX_SPECTATOR_SESSIONS) {
       throw new HttpError(409, 'A sala atingiu o limite de espectadores.', 'ROOM_ACCESS_LIMIT');
@@ -334,12 +336,13 @@ export function joinPasswordRoom(store, record, input, { invited = false } = {})
     const registration = invited
       ? { nick: player.nick, riotId: player.riotId, lane: 'fill', fill: true }
       : { ...player, photo: input.player.photo };
-    playerId = upsertPlayer(store, record, registration, { requireRiotId: invited }).id;
+    member = upsertPlayer(store, record, registration, { requireRiotId: invited });
     record.revision += 1;
   }
   const privateToken = token();
-  auth.roomSessions[hash(privateToken)] = playerId;
+  auth.roomSessions[hash(privateToken)] = member?.id ?? null;
   store.save(record);
+  if (member) onRegistered?.(room.id, member);
   return { roomId: room.id, token: privateToken };
 }
 

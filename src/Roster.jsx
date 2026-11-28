@@ -458,7 +458,7 @@ function PlayerForm({ existing, roomId, token, sessionToken, onClose, onSave }) 
         id: existing?.id,
         nick: nick.trim(),
         riotId: riotId.trim(),
-        photo,
+        photo: photo === (existing?.photo ?? '') ? undefined : photo,
         lane,
         fill: fill || lane === 'fill',
         captain,

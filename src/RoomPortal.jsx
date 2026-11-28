@@ -78,6 +78,7 @@ function RoomVisibility({ visibility, onChange, disabled }) {
 function RegistrationFields({ disabled, creating = false, quickInvite = false }) {
   const [lane, setLane] = useState('');
   const [fill, setFill] = useState(false);
+  const riotHelp = useId();
   const requiresRiotId = creating || quickInvite;
   const nickField = (
     <label className="room-portal__field">
@@ -105,11 +106,15 @@ function RegistrationFields({ disabled, creating = false, quickInvite = false })
           </label>
         </>
       )}
-      <label className="room-portal__field">
-        <span>Riot ID {!requiresRiotId && <small>Opcional</small>}</span>
-        <input name="riotId" placeholder="Nome#TAG" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={50}
-          required={requiresRiotId} pattern={requiresRiotId ? '[^#]+#[^#]+' : undefined} title={requiresRiotId ? 'Use o formato Nome#TAG' : undefined} />
-      </label>
+      <div className="room-portal__riot">
+        <label className="room-portal__field">
+          <span>Riot ID {!requiresRiotId && <small>Opcional</small>}</span>
+          <input name="riotId" placeholder="Nome#TAG" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={50}
+            required={requiresRiotId} pattern={requiresRiotId ? '[^#]+#[^#]+' : undefined} title={requiresRiotId ? 'Use o formato Nome#TAG' : undefined}
+            aria-describedby={riotHelp} />
+        </label>
+        <p id={riotHelp}>Buscamos o ícone do perfil do servidor BR após o cadastro.</p>
+      </div>
     </fieldset>
   );
 }

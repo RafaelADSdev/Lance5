@@ -5,6 +5,34 @@ import { lookupOpggProfile } from './opgg.mjs';
 const ACCOUNT_HOST = 'https://americas.api.riotgames.com';
 const PLATFORM_HOST = 'https://br1.api.riotgames.com';
 const DATA_DRAGON = 'https://ddragon.leagueoflegends.com';
+const PROFILE_ICON_PATH = /^\/cdn\/\d+\.\d+\.\d+\/img\/profileicon\/\d+\.png$/;
+
+export function createProfileIconImporter(store, lookupRiot) {
+  async function importIcon(roomId, playerId, riotId) {
+    const profile = await lookupRiot(riotId);
+    const icon = typeof profile?.photo === 'string' ? URL.parse(profile.photo) : null;
+    if (icon?.origin !== DATA_DRAGON || icon.username || icon.password || icon.search || icon.hash ||
+        !PROFILE_ICON_PATH.test(icon.pathname)) return;
+
+    const record = store.get(roomId);
+    const player = record.room.players.find(({ id }) => id === playerId);
+    if (!player || player.riotId !== riotId || player.photo) return;
+
+    player.photo = icon.href;
+    record.revision += 1;
+    store.save(record);
+  }
+
+  return (roomId, player) => {
+    const { id, riotId, photo } = player;
+    if (!riotId || photo) return;
+    setImmediate(() => {
+      void importIcon(roomId, id, riotId).catch(() => {
+        // Registration remains usable when a profile or its source is unavailable.
+      });
+    });
+  };
+}
 
 export function createRiotLookup({ apiKey, fetcher = fetch, lookupOpgg = lookupOpggProfile } = {}) {
   const cache = new Map();

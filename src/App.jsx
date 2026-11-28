@@ -306,7 +306,9 @@ function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot
           {connectionError && <div className="connection-note" role="status"><CircleAlert size={17} /> Conexão interrompida. Tentando reconectar.</div>}
           {tab === 'auction' && <><Auction room={room} clockOffset={snapshot.clockOffset} viewer={viewer} token={token} sessionToken={sessionToken} onAdd={auctionPlayers} onRegister={() => edit(null)} onInvite={() => setModal('invite')} onTeams={() => navigate('teams')} onAction={action} busy={busy} /><Rules /></>}
           {tab === 'players' && <PlayersView room={room} viewer={viewer} token={token} sessionToken={sessionToken} busy={busy} onEdit={edit}
-            onSetCaptain={(person) => action({ type: 'upsertPlayer', player: { ...person, captain: !person.captain } })}
+            onSetCaptain={({ id, nick, riotId, lane, fill, captain }) => action({
+              type: 'upsertPlayer', player: { id, nick, riotId, lane, fill, captain: !captain },
+            })}
             onRemove={(id) => act({ type: 'removePlayer', id })} />}
           {tab === 'teams' && <TeamsView room={room} viewer={viewer} onSave={(team) => act({ type: 'upsertTeam', team })} />}
         </> : user && !inRoom ? (

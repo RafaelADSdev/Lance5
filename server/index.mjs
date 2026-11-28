@@ -9,7 +9,7 @@ import { createSupabaseAuth } from './auth.mjs';
 import { HttpError } from './errors.mjs';
 import * as opggService from './opgg.mjs';
 import { createPasswordRooms } from './password-rooms.mjs';
-import { createRiotLookup } from './riot.mjs';
+import { createProfileIconImporter, createRiotLookup } from './riot.mjs';
 import { createStore, normalizeRoomId } from './store.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -198,7 +198,7 @@ export function createAppServer({
 } = {}) {
   const store = createStore(dataDirectory, openRoomSummary);
   const auctionClock = createAuctionClock(store, clock);
-  const passwordRooms = createPasswordRooms(store);
+  const passwordRooms = createPasswordRooms(store, { onRegistered: createProfileIconImporter(store, lookupRiot) });
 
   async function roomAccountId(id, session) {
     if (store.get(id).room.access === 'password') return undefined;

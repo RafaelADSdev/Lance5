@@ -26,7 +26,7 @@ function invalidInvite() {
   return new HttpError(401, 'Este link de convite é inválido.', 'ROOM_LINK_INVALID');
 }
 
-export function createPasswordRooms(store) {
+export function createPasswordRooms(store, { onRegistered } = {}) {
   const attempts = new Map();
   const waiters = [];
   let running = 0;
@@ -74,10 +74,11 @@ export function createPasswordRooms(store) {
     }
     consume('create:source:' + client, 12, MINUTE);
     consume('create:total', 60, MINUTE);
-    if (open) return createRoom(store, input, { open });
+    if (open) return createRoom(store, input, { open, onRegistered });
     const salt = randomBytes(16);
     const digest = await passwordWork(() => deriveKey(password, salt, KEY_LENGTH, SCRYPT));
-    return createRoom(store, input, { password: { salt: salt.toString('base64url'), digest: digest.toString('base64url') } });
+    const credentials = { salt: salt.toString('base64url'), digest: digest.toString('base64url') };
+    return createRoom(store, input, { password: credentials, onRegistered });
   }
 
   async function join(roomId, input, client) {
@@ -93,9 +94,9 @@ export function createPasswordRooms(store) {
       const expected = Buffer.from(joinInviteToken(original), 'ascii');
       const provided = Buffer.from(input.invite, 'ascii');
       if (!timingSafeEqual(expected, provided)) throw invalidInvite();
-      return joinPasswordRoom(store, original, input, { invited });
+      return joinPasswordRoom(store, original, input, { invited, onRegistered });
     }
-    if (original.room.visibility === 'open') return joinPasswordRoom(store, original, input);
+    if (original.room.visibility === 'open') return joinPasswordRoom(store, original, input, { onRegistered });
 
     const password = validPassword(input.password);
     const roomAttempts = windowFor('join:failures:' + roomId, MINUTE);
@@ -111,7 +112,7 @@ export function createPasswordRooms(store) {
 
     // The password check yields to other requests. Use the latest room before joining.
     const latest = store.get(roomId);
-    return joinPasswordRoom(store, latest, input);
+    return joinPasswordRoom(store, latest, input, { onRegistered });
   }
 
   function listOpen(client) {
