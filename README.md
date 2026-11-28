@@ -4,7 +4,7 @@ Uma sala de leilão para montar os times de um campeonato de League of Legends e
 
 ## Jogar pela internet
 
-Abra [Resenha Draft na StayCloud](https://camp.srv1113578.stayx.cloud/). Em **Criar sala**, escolha um nome e uma senha. O sistema gera um código aleatório para compartilhar com os jogadores.
+Abra [Resenha Draft na StayCloud](https://camp.srv1113578.stayx.cloud/). Em **Criar sala**, escolha um nome e uma senha. Informe seu nick, Riot ID no formato `Nome#TAG` e lane principal. Você entra como organizador e já aparece na lista de jogadores. O sistema gera um código aleatório para compartilhar com a galera.
 
 Em **Entrar em uma sala**, informe o código e a senha. Cadastre seu nick, a lane principal e a disponibilidade para Fill. O Riot ID é opcional. O navegador guarda seu acesso à sala.
 
@@ -16,7 +16,7 @@ npm run build
 npm start
 ```
 
-Abra [Resenha Draft](http://127.0.0.1:4173/). Use **Ver demonstração** dentro de uma sala para testar com jogadores fictícios. As salas criadas antes da mudança usam o fluxo de e-mail e senha em **Acessar salas antigas**. Esse fluxo usa `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`, com `AUTH_REQUIRED=true` onde o login legado é obrigatório.
+Abra [Resenha Draft](http://127.0.0.1:4173/). As salas antigas com acesso por conta estão disponíveis em **Acessar salas antigas**. Esse fluxo usa `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`, com `AUTH_REQUIRED=true` onde o login legado é obrigatório.
 
 1. Em **Convidar**, copie o código ou o link da sala e compartilhe a senha com os jogadores. O navegador que criou a sala guarda o acesso de organizador.
 2. Em **Jogadores**, o organizador usa a coroa para definir pelo menos dois capitães. A permissão para dar lances aparece no acesso de cada capitão assim que ele é escolhido. O organizador também pode cadastrar jogadores manualmente, adicionar fotos e editar lanes.

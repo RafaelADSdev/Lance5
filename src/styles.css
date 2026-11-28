@@ -105,8 +105,6 @@ h1, h2, h3, p { margin: 0; }
 .status-live > span { background: #83e7a0; box-shadow: 0 0 7px #83e79466; }
 .status-complete, .viewer-badge { color: #c7d4e6; background: var(--raised); border-color: var(--border); }
 .status-complete > span { background: #9bb5dc; }
-.button.demo-button { color: #c8ced7; background: transparent; border-color: var(--border); }
-.button.demo-button:hover:not(:disabled) { color: var(--accent); border-color: var(--accent-border); }
 .connection-note { display: flex; align-items: center; gap: 9px; padding: 10px 13px; margin-bottom: 14px; border: 1px solid #615039; border-radius: 5px; background: #272218; color: #f3d88b; font-size: 13px; }
 .connection-note svg { flex-shrink: 0; }
 .demo-note { border-color: #584a39; background: #262322; color: #eed4a4; }

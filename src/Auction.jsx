@@ -20,10 +20,11 @@ function coins(amount) {
   return amount + (amount === 1 ? ' moeda' : ' moedas');
 }
 
-function Spotlight({ room, viewer, onAdd, onInvite, onTeams, onAction, busy }) {
+function Spotlight({ room, viewer, onAdd, onRegister, onInvite, onTeams, onAction, busy }) {
   const organizer = viewer.role === 'organizer';
   const count = room.players.length - room.teams.length;
   const ready = room.teams.length >= 2 && count > 0 && count <= room.teams.length * (teamSize - 1);
+  const waitingForPlayers = room.players.every(({ id }) => id === viewer.playerId);
   let button;
   let secondary;
   let instruction;
@@ -37,9 +38,9 @@ function Spotlight({ room, viewer, onAdd, onInvite, onTeams, onAction, busy }) {
   } else if (organizer && ready) {
     button = <button className="button primary" disabled={busy} onClick={() => onAction({ type: 'start' })}><Play size={17} /> Sortear e iniciar <ArrowRight size={16} /></button>;
     instruction = 'A ordem dos jogadores será sorteada. O relógio volta a 10 segundos a cada lance.';
-  } else if (organizer && room.access === 'password' && !room.demo && room.players.length === 0) {
+  } else if (organizer && room.access === 'password' && !room.demo && waitingForPlayers) {
     button = <button className="button primary" onClick={onInvite}><Link2 size={17} /> Convidar jogadores <ArrowRight size={16} /></button>;
-    secondary = <button className="button secondary" onClick={onAdd}><UserRoundPlus size={17} aria-hidden="true" /> Cadastrar jogador</button>;
+    secondary = <button className="button secondary" onClick={onRegister}><UserRoundPlus size={17} aria-hidden="true" /> Cadastrar jogador</button>;
     instruction = 'Compartilhe o código e a senha. A galera se cadastra ao entrar na sala.';
   } else if (organizer) {
     button = <button className="button primary" onClick={onAdd}>{room.players.length ? <Users size={17} /> : <UserRoundPlus size={17} />} {room.players.length ? 'Gerenciar jogadores' : 'Cadastrar jogadores'} <ArrowRight size={16} /></button>;
@@ -179,7 +180,8 @@ function Lot({ room, clockOffset, player, find, viewer, onAction, onProfile, bus
   const captain = find(room.turnCaptainId);
   const maximum = bidCeiling(currentTeam);
   const leader = room.bid && find(room.bid.captainId);
-  const myTurn = viewer.role === 'captain' && viewer.captainId === room.turnCaptainId;
+  const ownCaptainId = viewer.role === 'organizer' ? viewer.playerId : viewer.captainId;
+  const myTurn = Boolean(ownCaptainId && ownCaptainId === room.turnCaptainId);
   const canAct = Boolean(currentTeam && (myTurn || viewer.role === 'organizer') && maximum >= minimum);
   const lotNumber = room.history.length + 1;
   const lotTotal = lotNumber + (room.upcomingCount ?? 0);
@@ -315,7 +317,7 @@ function Results({ room, find }) {
   );
 }
 
-export function Auction({ room, clockOffset = 0, viewer, token, sessionToken, onAdd, onInvite, onTeams, onAction, busy }) {
+export function Auction({ room, clockOffset = 0, viewer, token, sessionToken, onAdd, onRegister, onInvite, onTeams, onAction, busy }) {
   const [profile, setProfile] = useState(null);
   const players = new Map(room.players.map((player) => [player.id, player]));
   const find = (id) => players.get(id);
@@ -326,7 +328,7 @@ export function Auction({ room, clockOffset = 0, viewer, token, sessionToken, on
     <div className={'arena' + (live ? ' arena--live' : '')}>
       {live ?
         <Lot key={current.id} room={room} clockOffset={clockOffset} player={current} find={find} viewer={viewer} onAction={onAction} onProfile={setProfile} busy={busy} /> :
-        <Spotlight room={room} viewer={viewer} onAdd={onAdd} onInvite={onInvite} onTeams={onTeams} onAction={onAction} busy={busy} />}
+        <Spotlight room={room} viewer={viewer} onAdd={onAdd} onRegister={onRegister} onInvite={onInvite} onTeams={onTeams} onAction={onAction} busy={busy} />}
       <aside className="arena-side" aria-label="Capitães e arremates">
         {live ? <LiveTeams room={room} find={find} onTeams={onTeams} /> : <Captains room={room} find={find} onTeams={onTeams} />}
         <Results room={room} find={find} />

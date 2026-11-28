@@ -195,6 +195,7 @@
 .room-portal__form, .room-portal__registration { display: grid; min-width: 0; gap: 10px; }
 .room-portal__registration { min-inline-size: 0; margin: 0; border: 0; padding: 0; }
 .room-portal__registration legend { width: 100%; margin: 2px 0 9px; border-top: 1px solid var(--portal-border); padding: 8px 0 0; color: var(--portal-frost); font: 700 19px/1 var(--display); text-transform: uppercase; }
+.room-portal__registration-note { color: var(--portal-muted); font-size: .74rem; line-height: 1.4; }
 .room-portal__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .room-portal__field { display: grid; min-width: 0; gap: 4px; color: var(--portal-frost); font-size: .78rem; font-weight: 800; }
 .room-portal__field > span:first-child > small { margin-inline-start: 4px; color: var(--portal-muted); font-size: .69rem; font-weight: 600; }

@@ -90,7 +90,7 @@ export function RoomEntry({ renderRoom, renderLegacy }) {
 
   async function create(body) {
     const { data } = await request('/api/password-rooms', { body });
-    remember(data, { name: body.name, role: 'organizer', demo: body.demo === true });
+    remember(data, { name: body.name, role: 'organizer', demo: false });
   }
 
   async function join({ roomId, ...body }) {
@@ -112,25 +112,14 @@ export function RoomEntry({ renderRoom, renderLegacy }) {
     storeEntries(next);
   }
 
-  async function switchRoom(mode, room) {
-    if (mode === 'new') {
-      home('create');
-      return;
-    }
-    if (mode === 'home') {
-      const previous = sessionStorage.getItem(demoReturnKey);
-      if (previous && entriesRef.current[previous]) open(previous);
-      else home();
-      return;
-    }
-    if (!room.demo) sessionStorage.setItem(demoReturnKey, room.id);
-    const demo = mode === 'demo' && Object.values(entriesRef.current).findLast((item) => item.demo && item.role === 'organizer');
-    if (demo) open(demo.id);
-    else await create({ name: 'Resenha de teste', nick: room.organizerNick || 'Organizador', password: crypto.randomUUID(), demo: true });
+  function returnFromDemo() {
+    const previous = sessionStorage.getItem(demoReturnKey);
+    if (previous && entriesRef.current[previous]) open(previous);
+    else home();
   }
 
   if (route.legacy || (!entry && resolved?.mode === 'legacy')) return renderLegacy({ onPortal: home });
-  if (entry) return renderRoom({ entry, onRooms: home, onRoomSwitch: switchRoom, onRejoin: rejoin, onSnapshot: updateEntry });
+  if (entry) return renderRoom({ entry, onRooms: home, onReturnFromDemo: returnFromDemo, onRejoin: rejoin, onSnapshot: updateEntry });
   const recentRooms = Object.values(entries).reverse().filter((item) => !item.demo)
     .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))
     .map(({ id, name, role }) => ({ id, name, role }));

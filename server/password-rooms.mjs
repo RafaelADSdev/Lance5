@@ -60,6 +60,9 @@ export function createPasswordRooms(store) {
 
   async function create(input, client) {
     const password = validPassword(input.password);
+    if (input.demo === true) {
+      throw new HttpError(400, 'A criação de salas de demonstração foi encerrada.', 'ROOM_DEMO_UNAVAILABLE');
+    }
     consume('create:source:' + client, 12, MINUTE);
     consume('create:total', 60, MINUTE);
     const salt = randomBytes(16);

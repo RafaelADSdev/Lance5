@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -36,7 +36,22 @@ test('opens password rooms without Supabase and ties auction permissions to the 
   assert.equal((await request('/api/rooms', { body: {} })).status, 503);
   assert.equal((await request('/api/password-rooms', { body: { password: '123' } })).data.code, 'ROOM_PASSWORD_FORMAT');
   const password = '  uma senha exata ';
-  const created = await request('/api/password-rooms', { body: { name: 'Entre amigos', nick: 'Dono', password } });
+  const founderProfile = {
+    nick: ' Dono ', riotId: 'Dono # BR1', lane: 'top', fill: true, captain: true, id: 'owner-spoofed',
+  };
+  const create = (body) => request('/api/password-rooms', { body: { name: 'Entre amigos', password, ...body } });
+  for (const player of [
+    undefined,
+    { ...founderProfile, nick: ' ' },
+    { ...founderProfile, riotId: '' },
+    { ...founderProfile, riotId: 'inválido' },
+    { ...founderProfile, lane: 'inválida' },
+  ]) {
+    assert.equal((await create({ player })).status, 400);
+  }
+  assert.equal((await create({ player: founderProfile, demo: true })).data.code, 'ROOM_DEMO_UNAVAILABLE');
+  assert.deepEqual(await readdir(directory), []);
+  const created = await create({ player: founderProfile });
   assert.equal(created.status, 201);
   const { roomId, token: organizerToken } = created.data;
   const roomPath = '/api/rooms/' + roomId;
@@ -49,13 +64,27 @@ test('opens password rooms without Supabase and ties auction permissions to the 
   assert.equal((await request(roomPath, { token: password })).data.code, 'ROOM_SESSION_INVALID');
   assert.equal((await enter({ password: password.trim(), spectator: true })).data.code, 'ROOM_PASSWORD_INVALID');
   const organizer = (await request(roomPath, { token: organizerToken })).data;
-  assert.deepEqual(organizer.viewer, { role: 'organizer' });
+  assert.equal(organizer.room.players.length, 1);
+  const [founder] = organizer.room.players;
+  assert.deepEqual(organizer.viewer, { role: 'organizer', playerId: founder.id });
   assert.equal(organizer.room.name, 'Entre amigos');
   assert.equal(organizer.room.organizerNick, 'Dono');
   assert.equal(organizer.room.access, 'password');
-  assert.deepEqual(organizer.room.players, []);
+  assert.equal(founder.nick, 'Dono');
+  assert.equal(founder.riotId, 'Dono#BR1');
+  assert.equal(founder.lane, 'top');
+  assert.equal(founder.fill, true);
+  assert.equal(founder.captain, false);
+  assert.notEqual(founder.id, founderProfile.id);
   assert.equal(organizer.invites, undefined);
   assert.equal(organizer.room.password, undefined);
+  assert.equal((await enter({ player: { nick: ' DONO ', lane: 'top' } })).data.code, 'ROOM_NICK_TAKEN');
+  assert.equal((await enter({ player: { nick: 'Outro dono', riotId: 'Dono#BR1', lane: 'top' } })).status, 409);
+
+  const edited = await action({ type: 'upsertPlayer', player: { ...founder, nick: 'Anfitrião', captain: true } });
+  assert.deepEqual(edited.data.viewer, { role: 'organizer', playerId: founder.id });
+  assert.equal(edited.data.room.organizerNick, 'Anfitrião');
+  assert.equal(edited.data.room.teams[0].captainId, founder.id);
 
   const attempts = await Promise.all([
     enter({ player: { nick: 'Mago', riotId: 'Mago#BR1', lane: 'mid', captain: true, id: 'spoofed' } }),
@@ -67,7 +96,7 @@ test('opens password rooms without Supabase and ties auction permissions to the 
   const secondToken = (await enter({ player: { nick: 'Atirador', lane: 'adc' } })).data.token;
   const thirdToken = (await enter({ player: { nick: 'Flex', lane: 'fill', fill: true } })).data.token;
   const first = (await request(roomPath, { token: firstToken })).data;
-  const [mage, carry, flex] = first.room.players;
+  const [, mage, carry, flex] = first.room.players;
   assert.deepEqual(first.viewer, { role: 'player', playerId: mage.id });
   assert.equal(mage.captain, false);
   assert.notEqual(mage.id, 'spoofed');
@@ -87,6 +116,11 @@ test('opens password rooms without Supabase and ties auction permissions to the 
   }
   const promoted = (await request(roomPath, { token: firstToken })).data;
   assert.deepEqual(promoted.viewer, { role: 'captain', captainId: mage.id, playerId: mage.id });
+
+  const removed = await action({ type: 'removePlayer', id: founder.id });
+  assert.equal(removed.status, 200);
+  assert.deepEqual(removed.data.viewer, { role: 'organizer' });
+  assert.equal(removed.data.room.teams.length, 2);
 
   const started = await action({ type: 'start' });
   assert.equal(started.status, 200);
@@ -113,9 +147,17 @@ test('opens password rooms without Supabase and ties auction permissions to the 
   assert.match(JSON.parse(persisted).auth.password.salt, /^[\w-]{22}$/);
   assert.match(JSON.parse(persisted).auth.password.digest, /^[\w-]{43}$/);
 
-  const demo = await request('/api/password-rooms', { body: { name: 'Demo', nick: 'Dono', password, demo: true } });
-  const demoRoom = (await request('/api/rooms/' + demo.data.roomId, { token: demo.data.token })).data;
-  assert.equal(demoRoom.room.demo, true);
-  assert.equal(demoRoom.room.players.length, 10);
-  assert.equal(demoRoom.invites, undefined);
+  const { data: previous } = await create({ player: founderProfile, name: 'Sala anterior' });
+  const previousFile = join(directory, previous.roomId + '.json');
+  const previousRecord = JSON.parse(await readFile(previousFile, 'utf8'));
+  delete previousRecord.auth.organizerPlayerId;
+  previousRecord.room.players = [];
+  await writeFile(previousFile, JSON.stringify(previousRecord));
+  const oldRoom = '/api/rooms/' + previous.roomId;
+  const oldOrganizer = (await request(oldRoom, { token: previous.token })).data;
+  assert.deepEqual(oldOrganizer.viewer, { role: 'organizer' });
+  assert.deepEqual(oldOrganizer.room.players, []);
+  assert.equal((await request(oldRoom + '/actions', {
+    token: previous.token, body: { type: 'rename', name: 'Sala reaberta' },
+  })).status, 200);
 });

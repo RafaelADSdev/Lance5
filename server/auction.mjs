@@ -57,7 +57,7 @@ function prepareTeams(record) {
 export function createRoom(store, input, { userId = null, password } = {}) {
   const id = store.nextId();
   const organizerToken = token();
-  const demo = input.demo === true;
+  const demo = !password && input.demo === true;
   const players = demo ? DEMO_PLAYERS.map(([nick, lane, champion, captain, fill]) => ({
     id: randomUUID(),
     nick,
@@ -90,11 +90,14 @@ export function createRoom(store, input, { userId = null, password } = {}) {
   };
   if (password) {
     record.room.access = 'password';
-    record.room.organizerNick = playerNick(input.nick);
     record.auth.password = password;
     record.auth.roomSessions = {};
+    const organizer = upsertPlayer(store, record, participantProfile(input.player), { requireRiotId: true });
+    record.room.organizerNick = organizer.nick;
+    record.auth.organizerPlayerId = organizer.id;
+  } else {
+    prepareTeams(record);
   }
-  prepareTeams(record);
   store.save(record);
   return { roomId: id, token: organizerToken };
 }
@@ -164,7 +167,9 @@ export function getViewer(store, record, authorization, userId) {
 
 export function snapshot(record, viewer, serverTime) {
   const room = { ...record.room, queue: [], upcomingCount: record.room.queue.length };
-  const result = { room, viewer, revision: record.revision, serverTime };
+  const organizerPlayerId = viewer.role === 'organizer' ? record.auth.organizerPlayerId : undefined;
+  const publicViewer = organizerPlayerId ? { ...viewer, playerId: organizerPlayerId } : viewer;
+  const result = { room, viewer: publicViewer, revision: record.revision, serverTime };
   if (viewer.role === 'organizer' && room.access !== 'password') result.invites = { captains: record.auth.captains };
   return result;
 }
@@ -193,7 +198,7 @@ function requireSetup(room) {
   }
 }
 
-function upsertPlayer(store, record, player) {
+function upsertPlayer(store, record, player, { requireRiotId = false } = {}) {
   const { room } = record;
   requireSetup(room);
   if (!player || typeof player !== 'object' || Array.isArray(player)) {
@@ -218,7 +223,7 @@ function upsertPlayer(store, record, player) {
     throw new HttpError(409, 'Já existe um jogador com este nick nesta sala.', 'ROOM_NICK_TAKEN');
   }
 
-  const riotId = player.riotId ? parseRiotId(player.riotId).riotId : '';
+  const riotId = (requireRiotId || player.riotId) ? parseRiotId(player.riotId).riotId : '';
   if (riotId && room.players.some((other) => (
     other.id !== player.id && other.riotId.toLowerCase() === riotId.toLowerCase()
   ))) {
@@ -236,8 +241,17 @@ function upsertPlayer(store, record, player) {
   };
   if (existing === -1) room.players.push(result);
   else room.players[existing] = result;
+  if (record.auth.organizerPlayerId === result.id) room.organizerNick = result.nick;
   prepareTeams(record);
   return result;
+}
+
+function participantProfile(player) {
+  if (!player || typeof player !== 'object' || Array.isArray(player)) {
+    throw new HttpError(400, 'Informe os dados do jogador.');
+  }
+  const { nick, riotId, lane, fill } = player;
+  return { nick, riotId, lane, fill };
 }
 
 export function joinPasswordRoom(store, record, input) {
@@ -251,12 +265,8 @@ export function joinPasswordRoom(store, record, input) {
     if (room.status !== 'setup') {
       throw new HttpError(409, 'O leilão já começou. Você pode entrar como espectador.', 'ROOM_REGISTRATION_CLOSED');
     }
-    const player = input.player;
-    if (!player || typeof player !== 'object' || Array.isArray(player)) {
-      throw new HttpError(400, 'Informe os dados do jogador.');
-    }
-    const { nick, riotId, photo, lane, fill } = player;
-    playerId = upsertPlayer(store, record, { nick, riotId, photo, lane, fill, captain: false }).id;
+    const player = participantProfile(input.player);
+    playerId = upsertPlayer(store, record, { ...player, photo: input.player.photo }).id;
     record.revision += 1;
   }
   const privateToken = token();
@@ -270,6 +280,7 @@ function removePlayer(record, playerId) {
   const index = record.room.players.findIndex(({ id }) => id === playerId);
   if (index === -1) throw new HttpError(404, 'Jogador não encontrado.');
   record.room.players.splice(index, 1);
+  if (record.auth.organizerPlayerId === playerId) delete record.auth.organizerPlayerId;
   if (record.auth.roomSessions) {
     for (const [fingerprint, joinedPlayerId] of Object.entries(record.auth.roomSessions)) {
       if (joinedPlayerId === playerId) delete record.auth.roomSessions[fingerprint];

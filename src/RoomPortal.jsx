@@ -51,17 +51,18 @@ function PasswordField({ creating, disabled, autoFocus = false }) {
   );
 }
 
-function RegistrationFields({ disabled }) {
+function RegistrationFields({ disabled, creating = false }) {
   const [lane, setLane] = useState('');
   const [fill, setFill] = useState(false);
 
   return (
     <fieldset className="room-portal__registration" disabled={disabled}>
       <legend>Seu cadastro</legend>
+      {creating && <p className="room-portal__registration-note">Você entra como organizador e já aparece na lista de jogadores.</p>}
       <div className="room-portal__row">
         <label className="room-portal__field">
           <span>Seu nick</span>
-          <input name="nick" placeholder="Nick do jogador" autoComplete="nickname" maxLength={32} required />
+          <input name="nick" placeholder={creating ? 'Nick no jogo' : 'Nick do jogador'} autoComplete="nickname" maxLength={32} required />
         </label>
         <label className="room-portal__field">
           <span>Lane principal</span>
@@ -73,8 +74,9 @@ function RegistrationFields({ disabled }) {
         <span>Aceita Fill</span>
       </label>
       <label className="room-portal__field">
-        <span>Riot ID <small>Opcional</small></span>
-        <input name="riotId" placeholder="Nome#TAG" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={50} />
+        <span>Riot ID {!creating && <small>Opcional</small>}</span>
+        <input name="riotId" placeholder="Nome#TAG" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={50}
+          required={creating} pattern={creating ? '[^#]+#[^#]+' : undefined} title={creating ? 'Use o formato Nome#TAG' : undefined} />
       </label>
     </fieldset>
   );
@@ -89,10 +91,6 @@ function PortalForm({ mode, roomId, disabled, error, onSubmit, busy, spectatorAl
           <label className="room-portal__field">
             <span>Nome da sala</span>
             <input name="name" placeholder="Ex. Resenha de sexta" maxLength={60} required disabled={disabled} />
-          </label>
-          <label className="room-portal__field">
-            <span>Seu nick</span>
-            <input name="nick" placeholder="Nick do organizador" autoComplete="nickname" maxLength={32} required disabled={disabled} />
           </label>
           <PasswordField creating disabled={disabled} />
         </>
@@ -109,9 +107,9 @@ function PortalForm({ mode, roomId, disabled, error, onSubmit, busy, spectatorAl
             </label>
             <PasswordField disabled={disabled} autoFocus={Boolean(roomId)} />
           </div>
-          <RegistrationFields disabled={disabled} />
         </>
       )}
+      <RegistrationFields disabled={disabled} creating={creating} />
       {error && <p className="room-portal__error" role="alert"><CircleAlert size={17} aria-hidden="true" /> {error}</p>}
       <button className="button primary room-portal__submit" type="submit" disabled={disabled}>
         {busy ? (creating ? 'Criando sala…' : 'Entrando…') : (creating ? 'Criar sala' : 'Entrar na sala')}
@@ -214,17 +212,17 @@ export function RoomPortal({ roomId, rooms = [], onCreate, onJoin, onOpen, onHom
     }
 
     const nick = data.get('nick').trim();
-
-    if (creating) {
-      const name = data.get('name').trim();
-      if (!name || !nick) { setIssue('Informe o nome da sala e seu nick.'); return; }
-      void run('form', () => onCreate({ name, nick, password }));
-      return;
-    }
-
     if (!nick) { setIssue('Informe seu nick.'); return; }
     const lane = data.get('lane');
     const player = { nick, lane, fill: lane === 'fill' || data.has('fill'), riotId: data.get('riotId').trim() };
+
+    if (creating) {
+      const name = data.get('name').trim();
+      if (!name) { setIssue('Informe o nome da sala.'); return; }
+      void run('form', () => onCreate({ name, password, player }));
+      return;
+    }
+
     void run('form', () => onJoin({ roomId: selectedRoom, password, player }));
   }
 

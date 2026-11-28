@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, ChevronDown, CircleAlert, Clock3, Coins, Copy, Crown, DoorOpen, FlaskConical, Gavel, Link2, LoaderCircle,
-  LogOut, Pencil, Plus, Radio, RotateCcw, Shield, Shuffle, Swords, Trophy, UserRound, Users, X,
+  LogOut, Pencil, Plus, Radio, Shield, Shuffle, Swords, Trophy, UserRound, Users, X,
 } from 'lucide-react';
 import { Auction } from './Auction.jsx';
 import { AuthProvider, AuthScreen, useAuth } from './Auth.jsx';
@@ -189,22 +189,20 @@ function RoomLobby({ sessionToken, switching, onCreate, onEnter }) {
   );
 }
 
-function DraftApp({ auth, entry, onRooms, onRoomSwitch, onRejoin, onSnapshot, onPortal }) {
+function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot, onPortal }) {
   const sessionToken = auth?.session?.access_token;
   const user = auth?.user;
-  const { snapshot, token, act, connectionError, accessNote, accessExpired, openRoom, switching: legacySwitching, inRoom, enterRoom, leaveRoom } = useRoom({ accountId: user?.id, sessionToken, entry });
+  const { snapshot, token, act, connectionError, accessNote, accessExpired, openHomeRoom, switching, inRoom, enterRoom, leaveRoom } = useRoom({ accountId: user?.id, sessionToken, entry });
   const [tab, setTab] = useState('auction');
   const [modal, setModal] = useState(null);
   const [player, setPlayer] = useState(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
-  const [roomSwitching, setRoomSwitching] = useState(false);
   const [notice, setNotice] = useState('');
   const room = snapshot?.room;
   const viewer = snapshot?.viewer;
   const page = tabs.find((item) => item.id === tab);
   const liveAuction = tab === 'auction' && room?.status === 'live';
-  const switching = legacySwitching || roomSwitching;
 
   useEffect(() => { document.title = (user && !inRoom ? 'Minhas salas' : page.label) + ' • Resenha Draft'; }, [inRoom, page, user]);
   useEffect(() => {
@@ -246,20 +244,14 @@ function DraftApp({ auth, entry, onRooms, onRoomSwitch, onRejoin, onSnapshot, on
     finally { setBusy(false); }
   }
 
-  async function switchRoom(mode) {
+  async function returnHome() {
     setNotice('');
-    if (!entry && mode === 'new') {
-      onPortal('create');
-      return;
-    }
-    setRoomSwitching(true);
     try {
-      if (entry) await onRoomSwitch(mode, room);
-      else await openRoom(mode);
+      if (entry) onReturnFromDemo();
+      else await openHomeRoom();
       setModal(null);
       setTab('auction');
     } catch (error) { setNotice(error.message); }
-    finally { setRoomSwitching(false); }
   }
 
   function auctionPlayers() {
@@ -292,9 +284,7 @@ function DraftApp({ auth, entry, onRooms, onRoomSwitch, onRejoin, onSnapshot, on
               {!liveAuction && <p className="page-description">{page.description}</p>}
             </div>
             <div className="heading-actions">
-              {room.demo && room.status === 'complete' && viewer.role === 'organizer' && <button className="button secondary compact" disabled={switching} onClick={() => void switchRoom('fresh-demo')}><RotateCcw size={16} /> Reiniciar demonstração</button>}
-              {room.demo && <button className="button secondary compact" disabled={switching} onClick={() => void switchRoom('home')}><ArrowLeft size={16} /> Voltar à minha sala</button>}
-              {!room.demo && viewer.role === 'organizer' && room.status === 'setup' && tab === 'auction' && <button className="button demo-button compact" disabled={switching} onClick={() => void switchRoom('demo')}><FlaskConical size={15} /> Ver demonstração</button>}
+              {room.demo && <button className="button secondary compact" disabled={switching} onClick={() => void returnHome()}><ArrowLeft size={16} /> Voltar à minha sala</button>}
               {viewer.role !== 'organizer' && <span className="viewer-badge"><UserRound size={15} /> {viewerLabels[viewer.role]}</span>}
               <span className={'status status-' + room.status}><span aria-hidden="true" />{statusLabels[room.status]}</span>
             </div>
@@ -302,17 +292,17 @@ function DraftApp({ auth, entry, onRooms, onRoomSwitch, onRejoin, onSnapshot, on
           {room.demo && <div className="connection-note demo-note"><FlaskConical size={17} /> Esta é uma sala de demonstração com jogadores fictícios.</div>}
           {accessNote && <div className="connection-note" role="status"><CircleAlert size={17} /> {accessNote}</div>}
           {connectionError && <div className="connection-note" role="status"><CircleAlert size={17} /> Conexão interrompida. Tentando reconectar.</div>}
-          {tab === 'auction' && <><Auction room={room} clockOffset={snapshot.clockOffset} viewer={viewer} token={token} sessionToken={sessionToken} onAdd={auctionPlayers} onInvite={() => setModal('invite')} onTeams={() => navigate('teams')} onAction={action} busy={busy} /><Rules /></>}
+          {tab === 'auction' && <><Auction room={room} clockOffset={snapshot.clockOffset} viewer={viewer} token={token} sessionToken={sessionToken} onAdd={auctionPlayers} onRegister={() => edit(null)} onInvite={() => setModal('invite')} onTeams={() => navigate('teams')} onAction={action} busy={busy} /><Rules /></>}
           {tab === 'players' && <PlayersView room={room} viewer={viewer} token={token} sessionToken={sessionToken} busy={busy} onEdit={edit}
             onSetCaptain={(person) => action({ type: 'upsertPlayer', player: { ...person, captain: !person.captain } })}
             onRemove={(id) => act({ type: 'removePlayer', id })} />}
           {tab === 'teams' && <TeamsView room={room} />}
         </> : user && !inRoom ? (
-          <RoomLobby sessionToken={sessionToken} switching={switching} onCreate={() => void switchRoom('new')} onEnter={joinRoom} />
+          <RoomLobby sessionToken={sessionToken} switching={switching} onCreate={() => onPortal('create')} onEnter={joinRoom} />
         ) : (
           <div className="boot panel">
             {connectionError ? <><CircleAlert size={29} /><h1>Sala indisponível</h1><p>{connectionError}</p><button className="button primary" disabled={switching}
-              onClick={() => accessExpired && entry ? onRejoin(entry.id) : user || entry ? showRooms() : void switchRoom('home')}>
+              onClick={() => accessExpired && entry ? onRejoin(entry.id) : user || entry ? showRooms() : void returnHome()}>
               {accessExpired && entry ? 'Entrar novamente' : user || entry ? 'Voltar às minhas salas' : 'Abrir minha sala'}</button></> : <><LoaderCircle className="spinner" size={27} /><h1>Carregando a sala</h1></>}
           </div>
         )}

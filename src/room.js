@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 const activeKey = 'resenha:active';
 const homeKey = 'resenha:home';
-const demoKey = 'resenha:demo';
 const localTokenKey = (id) => 'resenha:organizer:' + id;
 const inviteKey = (id) => 'resenha:invite:' + id;
 export const roomPath = /^\/sala\/([0-9a-hjkmnp-tv-z]{8})\/?$/i;
@@ -73,11 +72,11 @@ export async function request(path, { token, sessionToken, body, signal, etag } 
 
 let initialRoom;
 
-function createRoom(demo, accountId, sessionToken) {
-  return request('/api/rooms', { sessionToken, body: { name: demo ? 'Resenha de teste' : 'Resenha Draft', demo } }).then(({ data }) => {
+function createRoom(accountId, sessionToken) {
+  return request('/api/rooms', { sessionToken, body: { name: 'Resenha Draft' } }).then(({ data }) => {
     const { roomId: id, token } = data;
     if (token) localStorage.setItem(scoped(localTokenKey(id), accountId), token);
-    localStorage.setItem(scoped(demo ? demoKey : homeKey, accountId), id);
+    localStorage.setItem(scoped(homeKey, accountId), id);
     return { id, token };
   });
 }
@@ -127,7 +126,7 @@ export function useRoom({ accountId, sessionToken, entry } = {}) {
   useEffect(() => {
     if (location || accountId || passwordRoom) return;
     let ignore = false;
-    initialRoom ||= createRoom(false).finally(() => { initialRoom = null; });
+    initialRoom ||= createRoom().finally(() => { initialRoom = null; });
     initialRoom.then((next) => {
       if (!ignore && !current.current) switchTo(next, true);
     }).catch((error) => {
@@ -204,11 +203,10 @@ export function useRoom({ accountId, sessionToken, entry } = {}) {
     return result.data;
   }, [accept]);
 
-  const openRoom = useCallback(async (mode) => {
+  const openHomeRoom = useCallback(async () => {
     setSwitching(true);
     try {
-      const key = mode === 'demo' ? demoKey : mode === 'home' ? homeKey : '';
-      const saved = key && localStorage.getItem(scoped(key, accountId));
+      const saved = localStorage.getItem(scoped(homeKey, accountId));
       const token = saved && savedToken(saved, accountId);
       if (saved && (token || accountId)) {
         try {
@@ -220,7 +218,7 @@ export function useRoom({ accountId, sessionToken, entry } = {}) {
           localStorage.removeItem(scoped(localTokenKey(saved), accountId));
         }
       }
-      switchTo(await createRoom(mode === 'demo' || mode === 'fresh-demo', accountId, session.current));
+      switchTo(await createRoom(accountId, session.current));
     } finally {
       setSwitching(false);
     }
@@ -237,6 +235,6 @@ export function useRoom({ accountId, sessionToken, entry } = {}) {
     switchTo({ id, token: savedToken(id, accountId) });
   }
 
-  return { snapshot, token: location?.token, act, connectionError, accessNote, accessExpired, openRoom, switching, enterRoom,
+  return { snapshot, token: location?.token, act, connectionError, accessNote, accessExpired, openHomeRoom, switching, enterRoom,
     inRoom: Boolean(location), leaveRoom: () => switchTo(null) };
 }
