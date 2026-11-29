@@ -189,7 +189,12 @@ export function joinInviteToken(record) {
 }
 
 export function snapshot(record, viewer, serverTime) {
-  const room = { ...record.room, queue: [], upcomingCount: record.room.queue.length };
+  const room = {
+    ...record.room,
+    queue: [],
+    upcomingCount: record.room.queue.length,
+    currentWasRequeued: record.requeuedPlayerIds?.includes(record.room.currentId) ?? false,
+  };
   const organizerPlayerId = viewer.role === 'organizer' ? record.auth.organizerPlayerId : undefined;
   const publicViewer = organizerPlayerId ? { ...viewer, playerId: organizerPlayerId } : viewer;
   const result = { room, viewer: publicViewer, revision: record.revision, serverTime };
@@ -447,8 +452,7 @@ function placeBid(record, action, now) {
   selectTurn(record);
 }
 
-function closeRound(record, now) {
-  const { room, turn } = record;
+function settleRound(room, eligible) {
   const bid = room.bid;
   const result = { playerId: room.currentId, captainId: null, amount: 0 };
 
@@ -458,17 +462,26 @@ function closeRound(record, now) {
     team.players.push({ playerId: room.currentId, price: bid.amount });
     result.captainId = team.captainId;
     result.amount = bid.amount;
-  } else {
-    const eligible = room.teams.filter((team) => openSlots(team) > 0);
-    if (eligible.length > 0) {
-      const team = eligible[randomInt(eligible.length)];
-      team.players.push({ playerId: room.currentId, price: 0 });
-      result.captainId = team.captainId;
-      result.assignment = 'random';
-    }
+  } else if (eligible.length > 0) {
+    const team = eligible[randomInt(eligible.length)];
+    team.players.push({ playerId: room.currentId, price: 0 });
+    result.captainId = team.captainId;
+    result.assignment = 'random';
   }
 
   room.history.push(result);
+}
+
+function closeRound(record, now) {
+  const { room, turn } = record;
+  const eligible = room.bid ? [] : room.teams.filter((team) => openSlots(team) > 0);
+  if (eligible.length > 0 && !record.requeuedPlayerIds?.includes(room.currentId)) {
+    (record.requeuedPlayerIds ??= []).push(room.currentId);
+    room.queue.push(room.currentId);
+  } else {
+    settleRound(room, eligible);
+  }
+
   room.currentId = room.queue.shift() ?? null;
   room.bid = null;
   if (room.currentId) {
@@ -481,6 +494,7 @@ function closeRound(record, now) {
     room.turnCaptainId = null;
     room.turnVersion += 1;
     record.turn = null;
+    delete record.requeuedPlayerIds;
   }
 }
 

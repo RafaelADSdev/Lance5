@@ -31,7 +31,7 @@ Quem entra pelo código, pelo diretório ou pelo link comum da sala escolhe a la
 | **Fila sorteada** | A ordem fica oculta. O leilão revela um jogador por vez. |
 | **10 segundos por lote** | Cada lance válido reinicia o relógio. **Passar a vez** avança a ordem sem reiniciar a contagem. |
 | **Turnos em ida e volta** | Os capitães seguem a ordem da tela, da esquerda para a direita e de volta. O organizador pode agir pelo capitão da vez. |
-| **Arremate ou sorteio** | Quando o tempo acaba, o maior lance vence. Se ninguém deu lance, o jogador vai por sorteio para um time com vaga, por 0 moedas. |
+| **Arremate ou segunda chance** | Quando o tempo acaba, o maior lance vence. Sem lances na primeira vez, o jogador volta para o fim da fila. Se ficar sem lances de novo, vai por sorteio para um time com vaga, por 0 moedas. |
 
 O botão **Som** no placar ativa os efeitos dos lances, dos últimos três segundos e dos resultados. A preferência fica salva no navegador. Quando o leilão de uma sala aberta começa, ela sai do diretório e o link continua disponível para quem quiser acompanhar como espectador.
 

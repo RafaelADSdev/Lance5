@@ -27,12 +27,12 @@ function numberLabel(value) {
   return String(value).padStart(2, '0');
 }
 
-function StageBar({ state, lot, total, sound }) {
+function StageBar({ state, lot, total, sound, requeued }) {
   const ModeIcon = state === 'live' ? Radio : state === 'complete' ? Trophy : Gavel;
   const SoundIcon = sound.enabled ? Volume2 : VolumeX;
   return (
     <header className="auction-stagebar">
-      <span className="auction-stagebar__mode"><ModeIcon size={15} aria-hidden="true" /> {stageLabels[state]}</span>
+      <span className="auction-stagebar__mode"><ModeIcon size={15} aria-hidden="true" /> {requeued ? 'Segunda chance' : stageLabels[state]}</span>
       {lot && (
         <div className="auction-stagebar__progress">
           <span>Lote <strong>{numberLabel(lot)}</strong> <span className="auction-stagebar__divider">/</span> {numberLabel(total)}</span>
@@ -220,7 +220,10 @@ function Lot({ room, clockOffset, player, find, viewer, onAction, onProfile, bus
   const canAct = Boolean(currentTeam && (myTurn || viewer.role === 'organizer') && maximum >= minimum);
   const lotNumber = room.history.length + 1;
   const lotTotal = lotNumber + (room.upcomingCount ?? 0);
-  let statusMessage = room.bid ? 'Aguardando o fim da contagem.' : 'Sem lances, o jogador será sorteado ao fim da contagem.';
+  const noBidMessage = room.currentWasRequeued
+    ? 'Sem lance, vai para um time por sorteio.'
+    : 'Sem lance, vai para o fim da fila.';
+  let statusMessage = 'Aguardando o fim da contagem.';
   if (remaining <= 0) statusMessage = 'Encerrando o lote…';
   else if (captain) statusMessage = 'Vez de ' + captain.nick + '.';
 
@@ -232,7 +235,7 @@ function Lot({ room, clockOffset, player, find, viewer, onAction, onProfile, bus
 
   return (
     <section className="auction-stage" aria-labelledby="lot-heading">
-      <StageBar state="live" lot={lotNumber} total={lotTotal} sound={sound} />
+      <StageBar state="live" lot={lotNumber} total={lotTotal} sound={sound} requeued={room.currentWasRequeued} />
       <div className="auction-stage__showcase">
         <div className="auction-player">
           <div className="auction-player__portrait"><Avatar player={player} className="auction-player__avatar" /></div>
@@ -250,7 +253,7 @@ function Lot({ room, clockOffset, player, find, viewer, onAction, onProfile, bus
           <div className="auction-price" aria-live="polite" aria-atomic="true">
             <span><Coins size={15} aria-hidden="true" /> Maior lance</span>
             <strong>{numberLabel(room.bid?.amount ?? 0)}</strong>
-            <small>{leadingTeam ? teamName(leadingTeam, find(leadingTeam.captainId)) : 'Aguardando lances'}</small>
+            <small>{leadingTeam ? teamName(leadingTeam, find(leadingTeam.captainId)) : noBidMessage}</small>
           </div>
           <LotClock remaining={remaining} />
         </div>
@@ -363,7 +366,7 @@ export function Auction({ room, clockOffset = 0, viewer, token, sessionToken, on
   return (
     <div className="auction-floor">
       {live ?
-        <Lot key={current.id} room={room} clockOffset={clockOffset} player={current} find={find} viewer={viewer} onAction={onAction} onProfile={setProfile} busy={busy} sound={sound} /> :
+        <Lot key={current.id + (room.currentWasRequeued ? ':requeued' : '')} room={room} clockOffset={clockOffset} player={current} find={find} viewer={viewer} onAction={onAction} onProfile={setProfile} busy={busy} sound={sound} /> :
         <Welcome room={room} viewer={viewer} onAdd={onAdd} onRegister={onRegister} onInvite={onInvite} onTeams={onTeams} onAction={onAction} busy={busy} sound={sound} />}
       <aside className="auction-floor__side" aria-label="Times e resultados dos lotes">
         <TeamsBoard room={room} find={find} onTeams={onTeams} />
