@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createAuctionClock } from './auction-clock.mjs';
 import { applyAction, createRoom, findMembership, getViewer, openRoomSummary, requireOrganizer, snapshot } from './auction.mjs';
 import { createSupabaseAuth } from './auth.mjs';
+import { createCopaResenha } from './copa-resenha.mjs';
 import { HttpError } from './errors.mjs';
 import * as opggService from './opgg.mjs';
 import { createPasswordRooms } from './password-rooms.mjs';
@@ -115,9 +116,17 @@ async function serveSite(req, res, pathname, distDirectory) {
   }
   if (/[\\:\0]/.test(requested)) throw new HttpError(404, 'Página não encontrada.');
 
-  const path = resolve(distDirectory, `.${requested}`);
+  const copaPage = requested === '/resenha' || requested === '/resenha/';
+  const path = resolve(distDirectory, copaPage ? 'resenha.html' : `.${requested}`);
   const local = relative(distDirectory, path);
   if (local === '..' || local.startsWith(`..${sep}`) || isAbsolute(local)) {
+    throw new HttpError(404, 'Página não encontrada.');
+  }
+
+  if (local.toLowerCase() === 'resenha.html') {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    if (await serveFile(req, res, path, STATIC_MIME_TYPES['.html'], 'no-store')) return;
     throw new HttpError(404, 'Página não encontrada.');
   }
 
@@ -192,6 +201,7 @@ export function createAppServer({
   dataDirectory = resolve(ROOT, process.env.ROOM_DATA_DIR || '.data'),
   distDirectory = resolve(ROOT, 'dist'),
   auth = createSupabaseAuth(),
+  copaResenhaInviteToken = process.env.COPA_RESENHA_INVITE_TOKEN,
   deployRevision = process.env.DEPLOY_REVISION || 'local',
   lookupRiot = createRiotLookup({ apiKey: process.env.RIOT_API_KEY?.trim() }),
   enrichRiotMatch = createRiotMatchEnricher({ apiKey: process.env.RIOT_API_KEY?.trim() }),
@@ -201,6 +211,7 @@ export function createAppServer({
   const store = createStore(dataDirectory, openRoomSummary);
   const auctionClock = createAuctionClock(store, clock);
   const passwordRooms = createPasswordRooms(store, { onRegistered: createProfileIconImporter(store, lookupRiot) });
+  const copaResenha = createCopaResenha(dataDirectory, copaResenhaInviteToken);
 
   async function roomAccountId(id, session) {
     if (store.get(id).room.access === 'password') return undefined;
@@ -216,6 +227,22 @@ export function createAppServer({
       const { pathname } = url;
       const authorization = req.headers.authorization;
       const session = req.headers['x-resenha-session'];
+
+      if (pathname === '/api/resenha/inscricoes') {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        copaResenha.requireInvite(authorization);
+        if (req.method === 'GET') {
+          json(res, 200, copaResenha.calendar);
+          return;
+        }
+        if (req.method === 'POST') {
+          const created = copaResenha.register(await readJson(req));
+          json(res, created ? 201 : 200, { registered: true });
+          return;
+        }
+        res.setHeader('Allow', 'GET, POST');
+        throw new HttpError(405, 'Método indisponível.');
+      }
 
       if (pathname === '/api/health' && req.method === 'GET') {
         const { enabled, required } = auth.config;

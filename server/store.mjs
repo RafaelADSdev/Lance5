@@ -24,6 +24,17 @@ export function hash(value) {
   return createHash('sha256').update(value).digest('hex');
 }
 
+export function writeJsonFile(destination, value) {
+  const temporary = `${destination}.${randomBytes(8).toString('hex')}.tmp`;
+  try {
+    writeFileSync(temporary, JSON.stringify(value), { flag: 'wx', mode: 0o600 });
+    renameSync(temporary, destination);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
+  }
+}
+
 export function normalizeRoomId(value) {
   const id = value?.toUpperCase();
   if (!id || !ROOM_ID.test(id)) {
@@ -107,15 +118,7 @@ export function createStore(directory, summarizeOpenRoom = () => null) {
   }
 
   function save(record) {
-    const destination = roomFile(record.room.id);
-    const temporary = `${destination}.${randomBytes(8).toString('hex')}.tmp`;
-    try {
-      writeFileSync(temporary, JSON.stringify(record), { flag: 'wx', mode: 0o600 });
-      renameSync(temporary, destination);
-    } catch (error) {
-      rmSync(temporary, { force: true });
-      throw error;
-    }
+    writeJsonFile(roomFile(record.room.id), record);
     indexOpenRoom(record);
   }
 

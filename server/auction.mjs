@@ -31,12 +31,17 @@ function roomName(value, defaultName) {
   return value.trim();
 }
 
-function playerNick(value) {
+export function playerNick(value) {
   const nick = typeof value === 'string' ? value.trim() : '';
   if (!nick || nick.length > 32 || /[\p{Cc}]/u.test(nick)) {
     throw new HttpError(400, 'Informe um nick com até 32 caracteres.');
   }
   return nick;
+}
+
+export function playerLane(value) {
+  if (!LANES.has(value)) throw new HttpError(400, 'Escolha a lane principal do jogador.');
+  return value;
 }
 
 function prepareTeams(record) {
@@ -278,9 +283,7 @@ function upsertPlayer(store, record, player, { requireRiotId = false } = {}) {
   }
 
   const nick = playerNick(player.nick);
-  if (!LANES.has(player.lane)) {
-    throw new HttpError(400, 'Escolha a lane principal do jogador.');
-  }
+  const lane = playerLane(player.lane);
 
   const existing = player.id === undefined ? -1 : room.players.findIndex(({ id }) => id === player.id);
   if (player.id !== undefined && existing === -1) {
@@ -307,8 +310,8 @@ function upsertPlayer(store, record, player, { requireRiotId = false } = {}) {
     nick,
     riotId,
     photo: player.photo === undefined ? (room.players[existing]?.photo ?? '') : store.savePhoto(player.photo, room.id),
-    lane: player.lane,
-    fill: player.lane === 'fill' || player.fill === true,
+    lane,
+    fill: lane === 'fill' || player.fill === true,
     captain: player.captain === true,
   };
   if (existing === -1) room.players.push(result);

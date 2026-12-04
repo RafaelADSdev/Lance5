@@ -1,0 +1,120 @@
+.copa-resenha {
+  --day-unselected: #a62d3b;
+  --day-selected: #187043;
+  --day-blocked: #dfe3e9;
+  display: grid;
+  gap: 16px;
+  width: min(740px, calc(100% - 2 * var(--gutter)));
+  margin-inline: auto;
+  padding-block: clamp(16px, 4vw, 48px);
+}
+
+.copa-resenha__hero {
+  padding: clamp(20px, 5vw, 44px);
+  border-radius: var(--radius);
+  border-block-end: 4px solid var(--accent);
+  background:
+    linear-gradient(105deg, #0b1d40 8%, #0b1d40f5 44%, #0b1d4099),
+    var(--arena) url('/resenha-stage.webp') 66% 48% / cover no-repeat;
+  color: var(--arena-text);
+}
+.copa-resenha__hero h1 {
+  font: 800 clamp(46px, 10vw, 86px)/.91 var(--display);
+  letter-spacing: -.02em;
+  text-transform: uppercase;
+}
+.copa-resenha__hero h1 em { font-style: normal; color: var(--arena-accent); }
+.copa-resenha__hero p { max-width: 53ch; margin-top: 12px; color: #e3eeff; font-size: .94rem; text-wrap: pretty; }
+
+.copa-resenha__form, .copa-resenha__notice { padding: clamp(14px, 4vw, 28px); }
+.copa-resenha__form, .copa-resenha__fields { display: grid; gap: 18px; }
+.copa-resenha__fields { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.copa-resenha__section { display: grid; min-width: 0; gap: 8px; }
+.copa-resenha__section + .copa-resenha__section { padding-top: 16px; border-top: 1px solid var(--border); }
+.copa-resenha__section h2, .copa-resenha__notice :is(h1, h2) {
+  font: 800 clamp(26px, 5vw, 34px)/.96 var(--display);
+  text-transform: uppercase;
+}
+.copa-resenha__section > p, .copa-resenha__notice p { color: var(--muted); font-size: .85rem; }
+.copa-resenha__details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.copa-resenha__details :is(input, select) { font-size: 1rem; }
+.copa-resenha__details :where(.lane-select) > select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.copa-resenha__section > .copa-resenha__month {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+  color: var(--text);
+  font-weight: 800;
+}
+.copa-resenha__month svg, .copa-resenha__notice svg { color: var(--accent); }
+.copa-resenha__calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(4px, 1vw, 8px); }
+.copa-resenha__weekday { color: var(--muted); font-size: .72rem; font-weight: 800; text-align: center; }
+.copa-resenha__day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--day-unselected);
+  color: #fff;
+  font-size: .88rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.copa-resenha__day[aria-pressed='true'] { background: var(--day-selected); }
+.copa-resenha__day[disabled] { background: var(--day-blocked); color: var(--muted); }
+.copa-resenha__day:hover:not(:disabled) { filter: brightness(.88); }
+.copa-resenha__calendar-note, .copa-resenha__legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--muted);
+  font-size: .72rem;
+}
+.copa-resenha__calendar-note { justify-content: space-between; }
+.copa-resenha__legend { margin: 0; padding: 0; list-style: none; }
+.copa-resenha__legend li { display: flex; align-items: center; gap: 5px; }
+.copa-resenha__legend li::before {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--day-unselected);
+  content: '';
+}
+.copa-resenha__legend li:nth-child(2)::before { background: var(--day-selected); }
+.copa-resenha__legend li:nth-child(3)::before { background: var(--day-blocked); border: 1px solid var(--line-strong); }
+
+.copa-resenha__choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-deep);
+  font-size: .85rem;
+  cursor: pointer;
+}
+.copa-resenha__choice input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+.copa-resenha__choice small { color: var(--muted); font-size: inherit; }
+.copa-resenha__submit { justify-content: space-between; min-height: 46px; }
+.copa-resenha__notice { display: grid; justify-items: start; gap: 8px; }
+
+@media (max-width: 540px) {
+  .copa-resenha__details { grid-template-columns: minmax(0, 1fr); }
+}
