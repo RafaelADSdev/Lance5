@@ -3,7 +3,7 @@
   <h1>Lance 5</h1>
   <p><strong>Monte os times da sua resenha de League of Legends em um leilão ao vivo.</strong></p>
   <p>
-    <a href="https://camp.srv1113578.stayx.cloud/"><strong>Abrir o Lance 5</strong></a>
+    <a href="https://lance5.rafaeladsdev.com/"><strong>Abrir o Lance 5</strong></a>
     · <a href="#como-jogar">Como jogar</a>
     · <a href="#rodar-localmente">Rodar localmente</a>
   </p>
