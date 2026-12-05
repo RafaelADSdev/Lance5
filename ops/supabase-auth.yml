@@ -32,7 +32,7 @@ services:
     environment:
       API_EXTERNAL_URL: ${APP_ORIGIN:?}/auth/v1
       GOTRUE_SITE_URL: ${APP_ORIGIN:?}
-      GOTRUE_URI_ALLOW_LIST: "${APP_ORIGIN:?}/**,https://lance5.rafaeladsdev.com/**,http://127.0.0.1:4173/**,http://localhost:5173/**,http://127.0.0.1:5173/**"
+      GOTRUE_URI_ALLOW_LIST: "${APP_ORIGIN:?}/**,http://127.0.0.1:4173/**,http://localhost:5173/**,http://127.0.0.1:5173/**"
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: "9999"
       PORT: "9999"

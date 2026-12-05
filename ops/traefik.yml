@@ -1,25 +1,12 @@
 http:
   routers:
     resenha-draft:
-      rule: "Host(`camp.srv1113578.stayx.cloud`)"
-      entryPoints: [websecure]
-      service: resenha-draft
-      tls:
-        certResolver: le
-    resenha-draft-custom-domain:
       rule: "Host(`lance5.rafaeladsdev.com`)"
       entryPoints: [websecure]
       service: resenha-draft
       tls:
         certResolver: le
     resenha-draft-auth:
-      rule: "Host(`camp.srv1113578.stayx.cloud`) && PathPrefix(`/auth/v1/`)"
-      entryPoints: [websecure]
-      service: resenha-draft-auth
-      middlewares: [resenha-draft-auth-local-cors, resenha-draft-auth-prefix, resenha-draft-auth-rate]
-      tls:
-        certResolver: le
-    resenha-draft-auth-custom-domain:
       rule: "Host(`lance5.rafaeladsdev.com`) && PathPrefix(`/auth/v1/`)"
       entryPoints: [websecure]
       service: resenha-draft-auth
@@ -34,7 +21,6 @@ http:
           - http://127.0.0.1:5173
           - http://localhost:4173
           - http://localhost:5173
-          - https://lance5.rafaeladsdev.com
         accessControlAllowMethods: [GET, POST, PUT, DELETE, OPTIONS]
         accessControlAllowHeaders: [apikey, authorization, content-type, x-client-info, x-supabase-api-version]
         accessControlMaxAge: 300
