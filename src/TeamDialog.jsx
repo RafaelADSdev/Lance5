@@ -117,7 +117,9 @@ export function TeamDialog({ existing, captains, captain, saving, onUpload, onSa
           {existing ? <input id={captainFieldId} value={captain?.nick ?? ''} readOnly /> : (
             <select id={captainFieldId} name="captainId" value={captainId} onChange={(event) => setCaptainId(event.target.value)} required disabled={busy}>
               <option value="" disabled>Escolha um jogador</option>
-              {captains.map((player) => <option value={player.id} key={player.id}>{player.nick}</option>)}
+              {captains.map(({ id, nick, riotId }) => (
+                <option value={id} key={id}>{riotId ? `${nick} · ${riotId}` : nick}</option>
+              ))}
             </select>
           )}
         </div>

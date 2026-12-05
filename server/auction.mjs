@@ -292,17 +292,19 @@ function upsertPlayer(store, record, player, { requireRiotId = false } = {}) {
   if (existing === -1 && room.players.length >= MAX_PLAYERS) {
     throw new HttpError(409, 'A sala já atingiu o limite de 60 jogadores.');
   }
-  if (room.access === 'password' && room.players.some((other) =>
-    other.id !== player.id && other.nick.toLocaleLowerCase('pt-BR') === nick.toLocaleLowerCase('pt-BR'),
-  )) {
-    throw new HttpError(409, 'Já existe um jogador com este nick nesta sala.', 'ROOM_NICK_TAKEN');
-  }
-
   const riotId = (requireRiotId || player.riotId) ? parseRiotId(player.riotId).riotId : '';
+  const riotIdKey = riotId.toLowerCase();
   if (riotId && room.players.some((other) => (
-    other.id !== player.id && other.riotId.toLowerCase() === riotId.toLowerCase()
+    other.id !== player.id && other.riotId?.toLowerCase() === riotIdKey
   ))) {
     throw new HttpError(409, 'Este Riot ID já está cadastrado na sala.');
+  }
+
+  const nickKey = nick.toLocaleLowerCase('pt-BR');
+  if (room.access === 'password' && room.players.some((other) =>
+    other.id !== player.id && (!riotId || !other.riotId) && other.nick.toLocaleLowerCase('pt-BR') === nickKey,
+  )) {
+    throw new HttpError(409, 'Já existe um jogador com este nick nesta sala.', 'ROOM_NICK_TAKEN');
   }
 
   const result = {

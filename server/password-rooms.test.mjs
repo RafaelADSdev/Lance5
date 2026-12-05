@@ -99,16 +99,16 @@ test('opens password rooms without Supabase and ties auction permissions to the 
   assert.equal((await enterByLink({ player: { nick: 'Via link' } })).status, 400);
   assert.equal((await enterByLink({ player: { nick: 'Via link', riotId: 'Sem hashtag' } })).status, 400);
   const viaInvite = await enterByLink({ player: {
-    nick: 'Via link', riotId: ' ViaLink # BR1 ', lane: 'mid', fill: false,
+    nick: 'Anfitrião', riotId: ' ViaLink # BR1 ', lane: 'mid', fill: false,
     captain: true, id: founder.id, photo: 'https://example.invalid/photo.jpg',
   } });
-  assert.equal(viaInvite.status, 201);
+  assert.equal(viaInvite.status, 201, viaInvite.data.error);
   assert.notEqual(viaInvite.data.token, invite);
   const invitedViewer = (await request(roomPath, { token: viaInvite.data.token })).data;
   assert.equal(invitedViewer.viewer.role, 'player');
   assert.equal(invitedViewer.invites, undefined);
   const fromLink = invitedViewer.room.players.find((player) => player.id === invitedViewer.viewer.playerId);
-  assert.equal(fromLink.nick, 'Via link');
+  assert.equal(fromLink.nick, edited.data.room.organizerNick);
   assert.equal(fromLink.riotId, 'ViaLink#BR1');
   assert.equal(fromLink.lane, 'fill');
   assert.equal(fromLink.fill, true);
@@ -122,7 +122,7 @@ test('opens password rooms without Supabase and ties auction permissions to the 
     enter({ player: { nick: ' MAGO ', riotId: 'Mago#BR1', lane: 'mid', captain: true } }),
   ]);
   assert.deepEqual(attempts.map(({ status }) => status).sort(), [201, 409]);
-  assert.equal(attempts.find(({ status }) => status === 409).data.code, 'ROOM_NICK_TAKEN');
+  assert.equal(attempts.find(({ status }) => status === 409).data.error, 'Este Riot ID já está cadastrado na sala.');
   const firstToken = attempts.find(({ status }) => status === 201).data.token;
   const secondToken = (await enter({ player: { nick: 'Atirador', lane: 'adc' } })).data.token;
   const thirdToken = (await enter({ player: { nick: 'Flex', lane: 'fill', fill: true } })).data.token;
