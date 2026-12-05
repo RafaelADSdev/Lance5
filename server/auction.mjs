@@ -69,7 +69,6 @@ export function openRoomSummary(room) {
 }
 
 export function createRoom(store, input, { userId = null, password, open = false, onRegistered } = {}) {
-  const id = store.nextId();
   const organizerToken = token();
   const sessionRoom = open || Boolean(password);
   const demo = !sessionRoom && input.demo === true;
@@ -84,7 +83,6 @@ export function createRoom(store, input, { userId = null, password, open = false
   })) : [];
   const record = {
     room: {
-      id,
       name: roomName(input.name, sessionRoom ? undefined : (demo ? 'Demonstração da Resenha' : 'Leilão da Resenha')),
       demo,
       status: 'setup',
@@ -119,9 +117,9 @@ export function createRoom(store, input, { userId = null, password, open = false
   } else {
     prepareTeams(record);
   }
-  store.save(record);
-  if (organizer) onRegistered?.(id, organizer);
-  return { roomId: id, token: organizerToken };
+  const roomId = store.create(record);
+  if (organizer) onRegistered?.(roomId, organizer);
+  return { roomId, token: organizerToken };
 }
 
 function getInviteViewer(record, authorization) {

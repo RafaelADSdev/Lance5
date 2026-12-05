@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HttpError } from './errors.mjs';
 
@@ -24,14 +24,25 @@ export function hash(value) {
   return createHash('sha256').update(value).digest('hex');
 }
 
-export function writeJsonFile(destination, value) {
+export function writeJsonFile(destination, value, { exclusive = false } = {}) {
+  const contents = JSON.stringify(value);
   const temporary = `${destination}.${randomBytes(8).toString('hex')}.tmp`;
+  const file = openSync(temporary, 'wx', 0o600);
   try {
-    writeFileSync(temporary, JSON.stringify(value), { flag: 'wx', mode: 0o600 });
-    renameSync(temporary, destination);
-  } catch (error) {
-    rmSync(temporary, { force: true });
-    throw error;
+    try {
+      writeFileSync(file, contents);
+    } finally {
+      closeSync(file);
+    }
+    // Publish the complete file without replacing an existing room on creation.
+    if (exclusive) linkSync(temporary, destination);
+    else renameSync(temporary, destination);
+  } finally {
+    try {
+      rmSync(temporary, { force: true });
+    } catch (error) {
+      console.error('Não foi possível limpar o arquivo temporário.', error);
+    }
   }
 }
 
@@ -98,14 +109,6 @@ export function createStore(directory, summarizeOpenRoom = () => null) {
       .filter((id) => ROOM_ID.test(id));
   }
 
-  function nextId() {
-    let id;
-    do {
-      id = Array.from(randomBytes(8), (byte) => ROOM_ALPHABET[byte & 31]).join('');
-    } while (existsSync(roomFile(id)));
-    return id;
-  }
-
   function get(id) {
     try {
       const record = JSON.parse(readFileSync(roomFile(id), 'utf8'));
@@ -114,6 +117,21 @@ export function createStore(directory, summarizeOpenRoom = () => null) {
     } catch (error) {
       if (error.code === 'ENOENT') throw new HttpError(404, 'Sala não encontrada.');
       throw error;
+    }
+  }
+
+  function create(record) {
+    while (true) {
+      const id = Array.from(randomBytes(8), (byte) => ROOM_ALPHABET[byte & 31]).join('');
+      record.room.id = id;
+      try {
+        writeJsonFile(roomFile(id), record, { exclusive: true });
+      } catch (error) {
+        if (error.code === 'EEXIST') continue;
+        throw error;
+      }
+      indexOpenRoom(record);
+      return id;
     }
   }
 
@@ -162,5 +180,5 @@ export function createStore(directory, summarizeOpenRoom = () => null) {
     throw new HttpError(400, 'Envie uma foto ou use um endereço HTTPS para a imagem.');
   }
 
-  return { listIds, listOpenRooms, nextId, get, save, savePhoto, photoPath };
+  return { listIds, listOpenRooms, create, get, save, savePhoto, photoPath };
 }
