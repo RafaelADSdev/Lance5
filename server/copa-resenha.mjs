@@ -7,15 +7,38 @@ import { writeJsonFile } from './store.mjs';
 
 const calendar = { year: 2026, blockedDays: [1, 2, 3, 4, 5, 6, 24, 25, 31] };
 
-export function createCopaResenha(directory, inviteToken) {
-  const secret = /^[\w-]{43}$/.test(inviteToken) ? Buffer.from(inviteToken) : null;
+function linkSecret(token) {
+  return /^[\w-]{43}$/.test(token) ? Buffer.from(token) : null;
+}
+
+function requireLink(authorization, secret, message) {
+  const provided = /^Bearer ([\w-]{43})$/i.exec(authorization)?.[1];
+  if (!secret || !provided || !timingSafeEqual(secret, Buffer.from(provided))) {
+    throw new HttpError(404, message);
+  }
+}
+
+export function createCopaResenha(directory, { inviteToken, adminToken }) {
+  const inviteSecret = linkSecret(inviteToken);
+  const adminSecret = adminToken === inviteToken ? null : linkSecret(adminToken);
   const file = join(directory, `copa-resenha-${calendar.year}.json`);
 
   function requireInvite(authorization) {
-    const provided = /^Bearer ([\w-]{43})$/i.exec(authorization)?.[1];
-    if (!secret || !provided || !timingSafeEqual(secret, Buffer.from(provided))) {
-      throw new HttpError(404, 'Abra o link de convite completo que você recebeu.');
+    requireLink(authorization, inviteSecret, 'Abra o link de convite completo que você recebeu.');
+  }
+
+  function readRegistrations() {
+    try {
+      return JSON.parse(readFileSync(file, 'utf8'));
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      return [];
     }
+  }
+
+  function listRegistrations(authorization) {
+    requireLink(authorization, adminSecret, 'Abra o link privado da organização.');
+    return readRegistrations().reverse();
   }
 
   function register(input) {
@@ -34,13 +57,7 @@ export function createCopaResenha(directory, inviteToken) {
     const registration = {
       nick, riotId, lane, days: [...new Set(days)].sort((a, b) => a - b), playsForMoney, captainInterest,
     };
-    let registrations;
-    try {
-      registrations = JSON.parse(readFileSync(file, 'utf8'));
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-      registrations = [];
-    }
+    const registrations = readRegistrations();
 
     const existing = registrations.find((entry) => entry.riotId.toLowerCase() === riotId.toLowerCase());
     if (existing) {
@@ -54,5 +71,5 @@ export function createCopaResenha(directory, inviteToken) {
     return true;
   }
 
-  return { calendar, requireInvite, register };
+  return { calendar, requireInvite, register, listRegistrations };
 }

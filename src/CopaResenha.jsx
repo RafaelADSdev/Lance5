@@ -7,6 +7,7 @@ import '@fontsource/manrope/latin-600.css';
 import '@fontsource/manrope/latin-800.css';
 import './styles.css';
 import { STARTING_BALANCE } from '../server/auction-rules.mjs';
+import { CopaResenhaInscricoes } from './CopaResenhaInscricoes.jsx';
 import { LaneSelect } from './lanes.jsx';
 import { request } from './room.js';
 import './copa-resenha.css';
@@ -15,9 +16,11 @@ const endpoint = '/api/resenha/inscricoes';
 const weekdays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const inviteHint = 'Abra o link de convite completo que você recebeu.';
 
-function invitationToken() {
-  const token = new URLSearchParams(window.location.hash.slice(1)).get('convite');
-  return /^[\w-]{43}$/.test(token) ? token : '';
+function accessLink() {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const organizer = params.has('inscricoes');
+  const token = params.get(organizer ? 'inscricoes' : 'convite');
+  return { organizer, token: /^[\w-]{43}$/.test(token) ? token : '' };
 }
 
 function Availability({ calendar, days, onToggle }) {
@@ -193,14 +196,14 @@ function Invitation({ token }) {
 }
 
 function CopaResenha() {
-  const [token, setToken] = useState(invitationToken);
+  const [{ organizer, token }, setLink] = useState(accessLink);
   useEffect(() => {
-    const update = () => setToken(invitationToken());
+    const update = () => setLink(accessLink());
     window.addEventListener('hashchange', update);
     return () => window.removeEventListener('hashchange', update);
   }, []);
 
-  return <Invitation key={token} token={token} />;
+  return organizer ? <CopaResenhaInscricoes key={token} token={token} /> : <Invitation key={token} token={token} />;
 }
 
 createRoot(document.getElementById('root')).render(<CopaResenha />);

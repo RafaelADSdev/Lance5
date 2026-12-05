@@ -74,3 +74,38 @@ test('Copa Resenha serves a separate noindex page and requires the invitation to
     year: 2026, blockedDays: [1, 2, 3, 4, 5, 6, 24, 25, 31],
   });
 });
+
+test('only the organizer link can list registrations saved before the panel was enabled', async (context) => {
+  const dataDirectory = await mkdtemp(join(tmpdir(), 'copa-resenha-admin-'));
+  const invite = token();
+  const admin = token();
+  const server = createAppServer({ dataDirectory, copaResenhaInviteToken: invite, copaResenhaAdminToken: admin });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  context.after(async () => {
+    await new Promise((done) => server.close(done));
+    await rm(dataDirectory, { recursive: true, force: true });
+  });
+
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const endpoint = origin + '/api/resenha/admin/inscricoes';
+  const adminHeaders = { Authorization: 'Bearer ' + admin };
+  assert.equal((await fetch(endpoint)).status, 404);
+  assert.equal((await fetch(endpoint, { headers: { Authorization: 'Bearer ' + invite } })).status, 404);
+  assert.equal((await fetch(origin + '/api/resenha/inscricoes', { headers: adminHeaders })).status, 404);
+
+  const empty = await fetch(endpoint, { headers: adminHeaders });
+  assert.equal(empty.status, 200);
+  assert.equal(empty.headers.get('Cache-Control'), 'no-store');
+  assert.match(empty.headers.get('X-Robots-Tag'), /noindex/);
+  assert.deepEqual(await empty.json(), { registrations: [] });
+
+  const registrations = [
+    { nick: 'Amigão', riotId: 'Amigão#BR1', lane: 'mid', days: [7, 22], playsForMoney: true, captainInterest: false, submittedAt: '2026-12-04T12:00:00Z' },
+    { nick: 'Parceiro', riotId: 'Parceiro#BR1', lane: 'fill', days: [], playsForMoney: false, captainInterest: true, submittedAt: '2026-12-04T13:00:00Z' },
+  ];
+  await writeFile(join(dataDirectory, 'copa-resenha-2026.json'), JSON.stringify(registrations));
+  const listing = await fetch(endpoint, { headers: adminHeaders });
+  assert.equal(listing.status, 200);
+  assert.deepEqual(await listing.json(), { registrations: registrations.toReversed() });
+});

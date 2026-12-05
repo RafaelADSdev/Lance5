@@ -202,6 +202,7 @@ export function createAppServer({
   distDirectory = resolve(ROOT, 'dist'),
   auth = createSupabaseAuth(),
   copaResenhaInviteToken = process.env.COPA_RESENHA_INVITE_TOKEN,
+  copaResenhaAdminToken = process.env.COPA_RESENHA_ADMIN_TOKEN,
   deployRevision = process.env.DEPLOY_REVISION || 'local',
   lookupRiot = createRiotLookup({ apiKey: process.env.RIOT_API_KEY?.trim() }),
   enrichRiotMatch = createRiotMatchEnricher({ apiKey: process.env.RIOT_API_KEY?.trim() }),
@@ -211,7 +212,7 @@ export function createAppServer({
   const store = createStore(dataDirectory, openRoomSummary);
   const auctionClock = createAuctionClock(store, clock);
   const passwordRooms = createPasswordRooms(store, { onRegistered: createProfileIconImporter(store, lookupRiot) });
-  const copaResenha = createCopaResenha(dataDirectory, copaResenhaInviteToken);
+  const copaResenha = createCopaResenha(dataDirectory, { inviteToken: copaResenhaInviteToken, adminToken: copaResenhaAdminToken });
 
   async function roomAccountId(id, session) {
     if (store.get(id).room.access === 'password') return undefined;
@@ -227,6 +228,12 @@ export function createAppServer({
       const { pathname } = url;
       const authorization = req.headers.authorization;
       const session = req.headers['x-resenha-session'];
+
+      if (pathname === '/api/resenha/admin/inscricoes' && req.method === 'GET') {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        json(res, 200, { registrations: copaResenha.listRegistrations(authorization) });
+        return;
+      }
 
       if (pathname === '/api/resenha/inscricoes') {
         res.setHeader('X-Robots-Tag', 'noindex, nofollow');
