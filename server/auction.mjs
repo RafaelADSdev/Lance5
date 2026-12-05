@@ -1,9 +1,9 @@
 import { createHmac, randomInt, randomUUID } from 'node:crypto';
+import { STARTING_BALANCE } from './auction-rules.mjs';
 import { HttpError } from './errors.mjs';
 import { hash, token } from './store.mjs';
 import logoCatalog from './team-logos.json' with { type: 'json' };
 
-const STARTING_BALANCE = 25;
 const TEAM_SIZE = 5;
 const MAX_PLAYERS = 60;
 const MAX_SPECTATOR_SESSIONS = 140;
@@ -503,6 +503,7 @@ function closeRound(record, now) {
 
 export function synchronizeAuction(store, record, now) {
   const { room } = record;
+  const updateBalances = room.status === 'setup' && room.teams.some(({ balance }) => balance !== STARTING_BALANCE);
   if (room.turnVersion === undefined) {
     room.turnVersion = 0;
     room.turnCaptainId = null;
@@ -516,10 +517,13 @@ export function synchronizeAuction(store, record, now) {
     }
   } else if (room.status === 'live' && now >= room.deadlineAt) {
     closeRound(record, now);
-  } else {
+  } else if (!updateBalances) {
     return;
   }
 
+  if (updateBalances) {
+    for (const team of room.teams) team.balance = STARTING_BALANCE;
+  }
   record.revision += 1;
   store.save(record);
 }

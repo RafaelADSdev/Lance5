@@ -26,7 +26,7 @@ Quem entra pelo código, pelo diretório ou pelo link comum da sala escolhe a la
 
 | Regra | Como funciona |
 | :--- | :--- |
-| **25 moedas por capitão** | O lance começa em 1 moeda. O teto reserva 1 moeda para cada vaga que sobraria no time após a compra. |
+| **50 moedas por capitão** | O lance começa em 1 moeda. O teto reserva 1 moeda para cada vaga que sobraria no time após a compra. |
 | **5 jogadores por time** | Cada equipe tem um capitão e até quatro jogadores selecionados no leilão. |
 | **Fila sorteada** | A ordem fica oculta. O leilão revela um jogador por vez. |
 | **10 segundos por lote** | Cada lance válido reinicia o relógio. **Passar a vez** avança a ordem sem reiniciar a contagem. |

@@ -6,6 +6,7 @@ import '@fontsource/barlow-condensed/latin-800.css';
 import '@fontsource/manrope/latin-600.css';
 import '@fontsource/manrope/latin-800.css';
 import './styles.css';
+import { STARTING_BALANCE } from '../server/auction-rules.mjs';
 import { LaneSelect } from './lanes.jsx';
 import { request } from './room.js';
 import './copa-resenha.css';
@@ -184,6 +185,7 @@ function Invitation({ token }) {
       <header className="copa-resenha__hero">
         <h1>Copa <em>Resenha</em></h1>
         <p>Campeonato da resenha entre os amigões, vamos jogar no sistema de draft de compra com 4 capitães, você foi selecionado! Realize a sua inscrição abaixo e diga quais dias você tem disponibilidade.</p>
+        <p><strong>{STARTING_BALANCE} moedas por capitão no draft.</strong></p>
       </header>
       <Registration token={token} calendar={calendar} />
     </main>

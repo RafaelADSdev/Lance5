@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CircleAlert, Clock3, Coins, Eye, EyeOff, Gavel, Globe, Hash, History, Link2, LoaderCircle, LockKeyhole, Plus, RefreshCw, Users } from 'lucide-react';
+import { STARTING_BALANCE } from '../server/auction-rules.mjs';
 import { BrandIdentity } from './BrandIdentity.jsx';
 import { brandTitle } from './brand.js';
 import { LaneSelect } from './lanes.jsx';
@@ -10,7 +11,7 @@ const roomCodePattern = '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{8}';
 const validRoomCode = new RegExp(`^${roomCodePattern}$`);
 const passwordMinimum = 6;
 const auctionRules = [
-  { icon: Coins, title: '25 moedas', detail: 'Saldo de cada capitão' },
+  { icon: Coins, title: `${STARTING_BALANCE} moedas`, detail: 'Saldo de cada capitão' },
   { icon: Users, title: '5 por time', detail: 'Capitão e 4 jogadores' },
   { icon: Clock3, title: '10 segundos', detail: 'O relógio reinicia a cada lance' },
 ];

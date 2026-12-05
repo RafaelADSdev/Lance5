@@ -4,6 +4,7 @@ import {
   ImagePlus, LoaderCircle, Pencil, Plus, RefreshCw, Search, Swords,
   Trash2, UserPlus, Users, X,
 } from 'lucide-react';
+import { STARTING_BALANCE } from '../server/auction-rules.mjs';
 import { LaneIcon, LaneSelect, lanes } from './lanes.jsx';
 import { OpggProfile } from './OpggProfile.jsx';
 import { TeamDialog } from './TeamDialog.jsx';
@@ -586,7 +587,7 @@ function PlayerForm({ existing, roomId, token, sessionToken, onClose, onSave }) 
           </label>
           <label className="roster-form__option">
             <input type="checkbox" name="captain" checked={captain} onChange={(event) => setCaptain(event.target.checked)} disabled={busy === 'save'} />
-            <span><strong>Capitão</strong><small>Começa com 25 moedas</small></span>
+            <span><strong>Capitão</strong><small>Começa com {STARTING_BALANCE} moedas</small></span>
           </label>
         </div>
         {error && <p className="roster-form__error" role="alert">{error}</p>}
