@@ -47,7 +47,11 @@ function RegistrationRow({ registration }) {
 export function CopaResenhaInscricoes({ token }) {
   const [result, setResult] = useState({ loading: Boolean(token) });
   const [refreshCount, setRefreshCount] = useState(0);
+  const [selectedLane, setSelectedLane] = useState('');
   const { registrations, loading, denied, error } = result;
+  const visibleRegistrations = selectedLane
+    ? registrations?.filter((registration) => registration.lane === selectedLane)
+    : registrations;
 
   useEffect(() => {
     if (!token) return;
@@ -96,23 +100,36 @@ export function CopaResenhaInscricoes({ token }) {
         </button>
       </header>
       <section className="panel" aria-labelledby="players-heading" aria-busy={loading}>
-        <div className="panel-head">
+        <div className="panel-head copa-inscricoes__panel-head">
           <div className="section-name">
             <span className="section-icon"><Users size={17} aria-hidden="true" /></span>
             <h2 id="players-heading">Jogadores inscritos</h2>
           </div>
           {registrations && (
-            <span className="tally" role="status">
-              {registrations.length} {registrations.length === 1 ? 'inscrição' : 'inscrições'}
-            </span>
+            <div className="copa-inscricoes__controls">
+              <label className="copa-inscricoes__filter">
+                Lane
+                <select value={selectedLane} onChange={(event) => setSelectedLane(event.target.value)}>
+                  <option value="">Todas</option>
+                  {Object.entries(lanes).map(([lane, label]) => <option key={lane} value={lane}>{label}</option>)}
+                </select>
+              </label>
+              <span className="tally" role="status">
+                {selectedLane && `${visibleRegistrations.length} de `}
+                {registrations.length} {registrations.length === 1 ? 'inscrição' : 'inscrições'}
+              </span>
+            </div>
           )}
         </div>
         {error && <p className="copa-inscricoes__message form-error" role="alert">{error}</p>}
         {loading && !registrations && <p className="copa-inscricoes__message" role="status">Carregando inscrições…</p>}
         {registrations?.length === 0 && <p className="copa-inscricoes__message">Ainda não há inscrições confirmadas.</p>}
-        {registrations?.length > 0 && (
+        {registrations?.length > 0 && visibleRegistrations.length === 0 && (
+          <p className="copa-inscricoes__message">Nenhuma inscrição para esta lane.</p>
+        )}
+        {visibleRegistrations?.length > 0 && (
           <ul className="copa-inscricoes__list">
-            {registrations.map((registration) => <RegistrationRow key={registration.riotId} registration={registration} />)}
+            {visibleRegistrations.map((registration) => <RegistrationRow key={registration.riotId} registration={registration} />)}
           </ul>
         )}
       </section>

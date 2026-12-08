@@ -1,5 +1,17 @@
 .copa-inscricoes { --frame: 1120px; }
 .copa-inscricoes .room-label { margin-bottom: 9px; }
+.copa-inscricoes__panel-head { flex-wrap: wrap; }
+.copa-inscricoes__controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.copa-inscricoes__filter { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .78rem; font-weight: 800; }
+.copa-inscricoes__filter select {
+  min-height: 36px;
+  padding-inline: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+.copa-inscricoes__filter select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .copa-inscricoes__message { padding: 18px 16px; font-size: .86rem; }
 .copa-inscricoes__message:not(.form-error) { color: var(--muted); }
 .copa-inscricoes__list { margin: 0; padding: 0; list-style: none; }
@@ -42,6 +54,7 @@
   .copa-inscricoes__time { grid-column: 1 / -1; }
 }
 @media (max-width: 590px) {
+  .copa-inscricoes__controls { width: 100%; justify-content: space-between; }
   .copa-inscricoes__entry { grid-template-columns: minmax(0, 1fr); }
   .copa-inscricoes__answers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .copa-inscricoes__answers > div:first-child { grid-column: 1 / -1; }
