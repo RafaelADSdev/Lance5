@@ -3,6 +3,7 @@ import { STARTING_BALANCE } from './auction-rules.mjs';
 import { HttpError } from './errors.mjs';
 import { hash, token } from './store.mjs';
 import logoCatalog from './team-logos.json' with { type: 'json' };
+import { clearTournament, drawTournament, setMatchResult, syncTournamentTeams } from './tournament.mjs';
 
 const TEAM_SIZE = 5;
 const MAX_PLAYERS = 60;
@@ -52,6 +53,7 @@ function prepareTeams(record) {
     balance: STARTING_BALANCE,
     players: [],
   });
+  syncTournamentTeams(record.room);
   if (record.room.access === 'password') return;
   record.auth.captains = Object.fromEntries(captains.map(({ id }) => [
     id, record.auth.captains[id] ?? token(),
@@ -558,6 +560,15 @@ export function applyAction(store, record, viewer, action, now) {
       throw new HttpError(409, 'O lote termina automaticamente quando o cronômetro zera.');
     case 'rename':
       room.name = roomName(action.name);
+      break;
+    case 'drawTournament':
+      drawTournament(room, now);
+      break;
+    case 'clearTournament':
+      clearTournament(room);
+      break;
+    case 'setMatchResult':
+      setMatchResult(room, action.result);
       break;
     default:
       throw new HttpError(400, 'Ação inválida.');

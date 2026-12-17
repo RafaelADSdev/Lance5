@@ -10,12 +10,14 @@ import { BrandIdentity } from './BrandIdentity.jsx';
 import { BRAND_NAME, brandTitle } from './brand.js';
 import { PlayerDialog, PlayersView, TeamsView } from './Roster.jsx';
 import { RoomEntry } from './RoomEntry.jsx';
+import { TournamentView } from './Tournament.jsx';
 import { listJoinedRooms, roomHeaders, roomInviteUrl, roomUrl, useRoom } from './room.js';
 
 const tabs = [
   { id: 'auction', label: 'Sala de leilão', icon: Gavel, description: 'Monte os times da resenha, um lance de cada vez.' },
   { id: 'players', label: 'Jogadores', icon: Users, description: 'Cadastre a galera, indique as rotas e escolha os capitães.' },
   { id: 'teams', label: 'Times', icon: Shield, description: 'Veja as escalações e o saldo de cada capitão.' },
+  { id: 'tournament', label: 'Jogos', icon: Trophy, description: 'Sorteie os confrontos: todos contra todos, e os 2 primeiros vão para a final.' },
 ];
 
 const statusLabels = { setup: 'Em preparação', live: 'Leilão ao vivo', complete: 'Leilão encerrado' };
@@ -316,6 +318,7 @@ function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot
             })}
             onRemove={(id) => act({ type: 'removePlayer', id })} />}
           {tab === 'teams' && <TeamsView room={room} viewer={viewer} onSave={(team) => act({ type: 'upsertTeam', team })} />}
+          {tab === 'tournament' && <TournamentView room={room} viewer={viewer} busy={busy} onAction={action} />}
         </> : user && !inRoom ? (
           <RoomLobby sessionToken={sessionToken} switching={switching} onCreate={() => onPortal('create')} onEnter={joinRoom} />
         ) : (
