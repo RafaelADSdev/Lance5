@@ -5,6 +5,7 @@ import {
   Trash2, UserPlus, Users, X,
 } from 'lucide-react';
 import { STARTING_BALANCE } from '../server/auction-rules.mjs';
+import { teamCountOf } from '../server/tournament-format.mjs';
 import { LaneIcon, LanePicker, lanes } from './lanes.jsx';
 import { OpggProfile } from './OpggProfile.jsx';
 import { TeamDialog } from './TeamDialog.jsx';
@@ -210,14 +211,21 @@ const sortOptions = [
 function readiness(room) {
   const captains = room.players.filter((player) => player.captain).length;
   const players = room.players.length - captains;
-  const slots = captains * (teamSize - 1);
+  const teamCount = teamCountOf(room);
+  const slots = (teamCount ?? captains) * (teamSize - 1);
+  if (teamCount && captains !== teamCount) {
+    const missing = teamCount - captains;
+    return { tone: 'warn', players, slots, text: missing > 0
+      ? `Esta sala tem ${teamCount} times: marque ${missing === 1 ? 'mais 1 capitão' : `mais ${missing} capitães`}.`
+      : `Há ${captains} capitães para ${teamCount} times. Desmarque ${-missing}.` };
+  }
   if (captains < 2) {
     return { tone: 'warn', players, slots, text: captains ? 'Marque mais um capitão: o leilão precisa de pelo menos 2 times.' : 'Marque pelo menos 2 capitães para formar os times.' };
   }
   if (!players) return { tone: 'warn', players, slots, text: 'Cadastre os jogadores que vão a leilão.' };
   if (players > slots) {
     const extra = players - slots;
-    return { tone: 'warn', players, slots, text: `${extra} ${extra === 1 ? 'jogador a mais' : 'jogadores a mais'} que vagas. Marque mais um capitão ou remova alguém.` };
+    return { tone: 'warn', players, slots, text: `${extra} ${extra === 1 ? 'jogador a mais' : 'jogadores a mais'} que vagas. ${teamCount ? 'Aumente o número de times' : 'Marque mais um capitão'} ou remova alguém.` };
   }
   if (players < slots) {
     const missing = slots - players;
@@ -236,7 +244,7 @@ function ReadinessBoard({ room, canEdit, onAdd }) {
     <div className="roster-ready">
       <dl className="roster-ready__figures">
         <div><dt><Users size={15} aria-hidden="true" /> Inscritos</dt><dd>{room.players.length}</dd></div>
-        <div><dt><Crown size={15} aria-hidden="true" /> Capitães</dt><dd>{captains}</dd></div>
+        <div><dt><Crown size={15} aria-hidden="true" /> Capitães</dt><dd>{captains}{teamCountOf(room) ? <small>/{teamCountOf(room)}</small> : null}</dd></div>
         <div className="roster-ready__slots">
           <dt><Swords size={15} aria-hidden="true" /> Vagas no leilão</dt>
           <dd>{state.players}<small>/{state.slots}</small></dd>
@@ -304,7 +312,7 @@ export function PlayersView({ room, viewer, token, sessionToken, busy, onEdit, o
   const selectedProfile = room.players.find((player) => player.id === profileId);
   const playerCount = room.players.length;
   const captainCount = room.players.filter((player) => player.captain).length;
-  const teamsNeeded = room.status === 'setup' && captainCount >= 2 ? captainCount : 0;
+  const teamsNeeded = room.status !== 'setup' ? 0 : teamCountOf(room) ?? (captainCount >= 2 ? captainCount : 0);
   const fillCount = room.players.filter((player) => player.fill || player.lane === 'fill').length;
   const text = query.trim().toLocaleLowerCase('pt-BR');
   const visiblePlayers = sortPlayers(room.players.filter((player) => (!lane || player.lane === lane)
@@ -723,7 +731,7 @@ async function resizePhoto(file, { logo = false } = {}) {
   }
 }
 
-function PlayerForm({ existing, roomId, token, sessionToken, onClose, onSave }) {
+function PlayerForm({ existing, roomId, token, sessionToken, onClose, onSave, startingBalance = STARTING_BALANCE }) {
   const [nick, setNick] = useState(existing?.nick ?? '');
   const [riotId, setRiotId] = useState(existing?.riotId ?? '');
   const [photo, setPhoto] = useState(existing?.photo ?? '');
@@ -853,7 +861,7 @@ function PlayerForm({ existing, roomId, token, sessionToken, onClose, onSave }) 
           </label>
           <label className="roster-form__option">
             <input type="checkbox" name="captain" checked={captain} onChange={(event) => setCaptain(event.target.checked)} disabled={busy === 'save'} />
-            <span><strong>Capitão</strong><small>Começa com {STARTING_BALANCE} moedas</small></span>
+            <span><strong>Capitão</strong><small>Começa com {startingBalance} moedas</small></span>
           </label>
         </div>
         {error && <p className="roster-form__error" role="alert">{error}</p>}
@@ -869,8 +877,8 @@ function PlayerForm({ existing, roomId, token, sessionToken, onClose, onSave }) 
   );
 }
 
-export function PlayerDialog({ open, existing, roomId, token, sessionToken, onClose, onSave }) {
+export function PlayerDialog({ open, existing, roomId, token, sessionToken, onClose, onSave, startingBalance }) {
   if (!open) return null;
 
-  return <PlayerForm key={existing?.id ?? 'new'} existing={existing} roomId={roomId} token={token} sessionToken={sessionToken} onClose={onClose} onSave={onSave} />;
+  return <PlayerForm key={existing?.id ?? 'new'} existing={existing} roomId={roomId} token={token} sessionToken={sessionToken} onClose={onClose} onSave={onSave} startingBalance={startingBalance} />;
 }

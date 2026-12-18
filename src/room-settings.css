@@ -1,0 +1,88 @@
+/* Room settings: team count, coins per captain and the tournament format */
+.settings-fields { display: grid; gap: 16px; min-width: 0; }
+.settings-fields__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+.settings-field { display: grid; align-content: start; gap: 7px; min-width: 0; }
+.settings-field__label { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 13px; font-weight: 800; }
+.settings-field__label svg { color: var(--accent); }
+.settings-field__hint { color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+
+.settings-stepper {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: stretch; min-height: 46px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); overflow: hidden;
+}
+.settings-stepper button { display: grid; place-items: center; border: 0; background: var(--surface-deep); color: var(--text); }
+.settings-stepper button:hover:not(:disabled) { background: var(--accent-surface); color: var(--accent); }
+.settings-stepper button:disabled { color: var(--quiet); }
+.settings-stepper output { display: flex; align-items: baseline; justify-content: center; gap: 5px; align-self: center; color: var(--muted); font-size: 12px; font-weight: 700; }
+.settings-stepper output strong { color: var(--text); font: 700 26px/1 var(--display); font-variant-numeric: tabular-nums; }
+
+.settings-coins { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(64px, 1.2fr); gap: 4px; }
+.settings-coins button, .settings-coins input {
+  min-width: 0; min-height: 46px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); font: 700 18px/1 var(--display); font-variant-numeric: tabular-nums; text-align: center;
+}
+.settings-coins input { padding: 0 6px; font-size: 16px; -moz-appearance: textfield; }
+.settings-coins input::placeholder { color: var(--quiet); font: 600 12px var(--body, inherit); }
+.settings-coins button:hover:not(:disabled) { border-color: var(--accent-border); background: var(--accent-surface); }
+.settings-coins button[aria-pressed='true'], .settings-coins input.is-active { border-color: var(--accent); background: var(--accent); color: var(--accent-ink, #fff); }
+
+.settings-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.settings-preset { position: relative; display: block; min-width: 0; cursor: pointer; }
+.settings-preset input { position: absolute; opacity: 0; pointer-events: none; }
+.settings-preset__body {
+  display: grid; gap: 3px; height: 100%; padding: 10px 11px 11px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); transition: border-color 160ms ease, background-color 160ms ease;
+}
+.settings-preset__body strong { color: var(--text); font-size: 13px; line-height: 1.2; }
+.settings-preset__body small { color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+.settings-preset:hover .settings-preset__body { border-color: var(--accent-border); }
+.settings-preset input:checked + .settings-preset__body { border-color: var(--accent); background: var(--accent-surface); box-shadow: inset 3px 0 0 var(--accent); }
+.settings-preset input:focus-visible + .settings-preset__body { outline: 2px solid var(--accent); outline-offset: 2px; }
+.settings-preset.is-blocked { cursor: not-allowed; }
+.settings-preset.is-blocked .settings-preset__body { opacity: .55; }
+
+.settings-custom-toggle {
+  display: inline-flex; justify-self: start; align-items: center; gap: 6px; min-height: 34px; padding: 4px 8px;
+  border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--accent); font-size: 12.5px; font-weight: 800;
+}
+.settings-custom-toggle:hover:not(:disabled) { border-color: var(--accent-border); background: var(--accent-surface); }
+.settings-custom { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-deep); }
+.settings-custom__series { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+
+.settings-segmented { display: grid; gap: 5px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.settings-segmented > legend { margin-bottom: 5px; padding: 0; color: var(--muted); font-size: 11.5px; font-weight: 800; }
+.settings-segmented > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.settings-segmented label { position: relative; flex: 1 1 auto; min-width: 0; cursor: pointer; }
+.settings-segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.settings-segmented span {
+  display: grid; place-items: center; min-height: 36px; padding: 4px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); font-size: 12px; font-weight: 750; text-align: center; white-space: nowrap;
+}
+.settings-segmented label:hover span { border-color: var(--accent-border); }
+.settings-segmented input:checked + span { border-color: var(--accent); background: var(--accent); color: var(--accent-ink, #fff); }
+.settings-segmented input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.settings-segmented label.is-disabled { cursor: not-allowed; }
+.settings-segmented label.is-disabled span { opacity: .45; }
+
+.settings-summary { display: flex; align-items: flex-start; gap: 6px; padding: 8px 10px; border-radius: var(--radius); background: var(--accent-surface); color: var(--text); font-size: 12px; font-weight: 700; line-height: 1.4; }
+.settings-summary svg { flex: none; margin-top: 2px; color: var(--accent); }
+.settings-warning { color: #9a3412; font-size: 12px; font-weight: 800; }
+.settings-note { color: var(--muted); font-size: 12px; }
+
+.settings-dialog .shell-dialog, .shell-dialog.settings-dialog { width: min(680px, calc(100% - 28px)); }
+.settings-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+
+@media (max-width: 560px) {
+  .settings-fields__row { grid-template-columns: minmax(0, 1fr); }
+  .settings-presets { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Locked settings look locked, not just behave that way. */
+.settings-coins button:disabled,
+.settings-coins input:disabled,
+.settings-stepper:has(button:disabled + output + button:disabled),
+.settings-custom-toggle:disabled { opacity: .55; cursor: not-allowed; }
+.settings-preset:has(input:disabled:not(:checked)) { cursor: not-allowed; }
+.settings-preset:has(input:disabled:not(:checked)) .settings-preset__body { opacity: .55; }
+.settings-preset:has(input:disabled):hover .settings-preset__body { border-color: var(--border); }
+.settings-preset:has(input:disabled:checked):hover .settings-preset__body { border-color: var(--accent); }

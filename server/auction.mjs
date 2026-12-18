@@ -1,10 +1,11 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { bid, expire, extend, migrateLegacyDraft, pause, resume, setPace, startDraft } from './auction-draft.mjs';
-import { DEFAULT_PACE, STARTING_BALANCE, TEAM_SIZE, draftPool } from './auction-rules.mjs';
+import { DEFAULT_PACE, TEAM_SIZE, draftPool } from './auction-rules.mjs';
 import { HttpError } from './errors.mjs';
 import { hash, token } from './store.mjs';
 import logoCatalog from './team-logos.json' with { type: 'json' };
 import { clearTournament, drawTournament, setMatchResult, syncTournamentTeams } from './tournament.mjs';
+import { BALANCE, DEFAULT_FORMAT, TEAM_COUNT, normalizeFormat, startingBalanceOf, teamCountOf } from './tournament-format.mjs';
 
 const MAX_PLAYERS = 60;
 const MAX_SPECTATOR_SESSIONS = 140;
@@ -44,12 +45,72 @@ export function playerLane(value) {
   return value;
 }
 
+// Settings chosen when the room is created: team count, coins per captain and the tournament format.
+export function parseSettings(input, current = {}) {
+  if (input === undefined) return current;
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new HttpError(400, 'Configurações inválidas.');
+  const settings = { ...current };
+  if (Object.hasOwn(input, 'teamCount')) {
+    const count = input.teamCount;
+    if (!Number.isInteger(count) || count < TEAM_COUNT.min || count > TEAM_COUNT.max) {
+      throw new HttpError(400, `Escolha de ${TEAM_COUNT.min} a ${TEAM_COUNT.max} times.`);
+    }
+    settings.teamCount = count;
+  }
+  if (Object.hasOwn(input, 'startingBalance')) {
+    const balance = input.startingBalance;
+    if (!Number.isInteger(balance) || balance < BALANCE.min || balance > BALANCE.max) {
+      throw new HttpError(400, `As moedas por capitão vão de ${BALANCE.min} a ${BALANCE.max}.`);
+    }
+    settings.startingBalance = balance;
+  }
+  if (Object.hasOwn(input, 'tournament')) {
+    const format = normalizeFormat(input.tournament);
+    if (!format) throw new HttpError(400, 'Escolha um formato de campeonato.');
+    settings.tournament = format;
+  }
+  return settings;
+}
+
+// Without a team count the room takes as many teams as it has captains (the behaviour before settings).
+function defaultSettings() {
+  return { startingBalance: startingBalanceOf(null), tournament: DEFAULT_FORMAT };
+}
+
+function captainLimit(room, player, wasCaptain) {
+  const limit = teamCountOf(room);
+  if (!player.captain || wasCaptain || !limit) return;
+  const captains = room.players.filter((other) => other.captain && other.id !== player.id).length;
+  if (captains >= limit) {
+    throw new HttpError(409, `Esta sala tem ${limit} times e já tem ${limit} capitães. Desmarque um capitão ou aumente o número de times.`, 'ROOM_CAPTAINS_FULL');
+  }
+}
+
+function updateSettings(record, input) {
+  const { room } = record;
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new HttpError(400, 'Configurações inválidas.');
+  const changesDraft = (Object.hasOwn(input, 'teamCount') || Object.hasOwn(input, 'startingBalance'));
+  if (changesDraft) requireSetup(room);
+  const next = parseSettings(input, room.settings ?? {});
+  const captains = room.players.filter((player) => player.captain).length;
+  if (next.teamCount && captains > next.teamCount) {
+    throw new HttpError(409, `A sala já tem ${captains} capitães. Desmarque alguns antes de reduzir para ${next.teamCount} times.`);
+  }
+  if (Object.hasOwn(input, 'tournament') && room.tournament && JSON.stringify(next.tournament) !== JSON.stringify(room.settings?.tournament)) {
+    throw new HttpError(409, 'Cancele o sorteio dos jogos antes de mudar o formato.');
+  }
+  room.settings = next;
+  if (changesDraft) {
+    for (const team of room.teams) team.balance = startingBalanceOf(room);
+  }
+}
+
 function prepareTeams(record) {
   const captains = record.room.players.filter((player) => player.captain);
   const existing = new Map(record.room.teams.map((team) => [team.captainId, team]));
   record.room.teams = captains.map((player) => existing.get(player.id) ?? {
     captainId: player.id,
-    balance: STARTING_BALANCE,
+    balance: startingBalanceOf(record.room),
     players: [],
   });
   syncTournamentTeams(record.room);
@@ -96,6 +157,7 @@ export function createRoom(store, input, { userId = null, password, open = false
       deadlineAt: null,
       format: 'open',
       pace: DEFAULT_PACE,
+      ...(sessionRoom ? { settings: parseSettings(input.settings, defaultSettings()) } : {}),
     },
     auth: { organizerHash: hash(organizerToken), organizerUserId: userId, captains: {}, captainUserIds: {} },
     revision: 1,
@@ -244,7 +306,8 @@ function upsertTeam(store, record, input) {
     throw new HttpError(400, 'Informe um nome de time com até 48 caracteres.');
   }
 
-  const team = existing ?? { captainId: player.id, balance: STARTING_BALANCE, players: [] };
+  if (!existing) captainLimit(room, { ...player, captain: true }, player.captain);
+  const team = existing ?? { captainId: player.id, balance: startingBalanceOf(room), players: [] };
   if (Object.hasOwn(input, 'logoId') || Object.hasOwn(input, 'logo')) {
     const { logoId = '', logo = '' } = input;
     if (typeof logoId !== 'string' || typeof logo !== 'string' || (logoId && logo)) {
@@ -303,6 +366,7 @@ function upsertPlayer(store, record, player, { requireRiotId = false } = {}) {
     throw new HttpError(409, 'Já existe um jogador com este nick nesta sala.', 'ROOM_NICK_TAKEN');
   }
 
+  captainLimit(room, { id: player.id, captain: player.captain === true }, room.players[existing]?.captain === true);
   const result = {
     id: player.id ?? randomUUID(),
     nick,
@@ -393,7 +457,8 @@ function swapPlayers(room, input) {
 
 export function synchronizeAuction(store, record, now) {
   const { room } = record;
-  const updateBalances = room.status === 'setup' && room.teams.some(({ balance }) => balance !== STARTING_BALANCE);
+  const startingBalance = startingBalanceOf(room);
+  const updateBalances = room.status === 'setup' && room.teams.some(({ balance }) => balance !== startingBalance);
   let changed = migrateLegacyDraft(room, now);
   if (record.turn !== undefined || record.requeuedPlayerIds !== undefined) {
     delete record.turn;
@@ -405,7 +470,7 @@ export function synchronizeAuction(store, record, now) {
     changed = true;
   }
   if (updateBalances) {
-    for (const team of room.teams) team.balance = STARTING_BALANCE;
+    for (const team of room.teams) team.balance = startingBalance;
     changed = true;
   }
   if (!changed) return;
@@ -455,6 +520,9 @@ export function applyAction(store, record, viewer, action, now) {
       break;
     case 'extendClock':
       extend(room, now);
+      break;
+    case 'updateSettings':
+      updateSettings(record, action.settings);
       break;
     case 'rename':
       room.name = roomName(action.name);

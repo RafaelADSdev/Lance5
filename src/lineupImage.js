@@ -6,6 +6,7 @@ import topIcon from './assets/lane-icons/Position_Gold-Top.png';
 import fillIcon from './assets/lane-icons/Specialist_icon.png';
 import { lanes } from './lanes.jsx';
 import { teamLogoSource, teamName } from './TeamIdentity.jsx';
+import { formatSummary, tournamentFormatOf } from '../server/tournament-format.mjs';
 
 const laneIcons = { top: topIcon, jungle: jungleIcon, mid: midIcon, adc: adcIcon, support: supportIcon, fill: fillIcon };
 const laneOrder = ['top', 'jungle', 'mid', 'adc', 'support', 'fill'];
@@ -342,10 +343,10 @@ export async function renderLineupImage(room, { scale = 2 } = {}) {
   ctx.font = `700 20px ${display}`;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color.muted;
-  const left = room.tournament ? 'TODOS CONTRA TODOS · MD1' : `${entries.length} TIMES · 5 JOGADORES`;
+  const left = `${entries.length} TIMES · 5 JOGADORES`;
   spaced(ctx, left, PAD_X, footerY, 4.8);
-  if (room.tournament) {
-    const middle = 'OS 2 PRIMEIROS VÃO PARA A FINAL MD3';
+  if (room.tournament || room.settings?.tournament) {
+    const middle = formatSummary(tournamentFormatOf(room)).toUpperCase();
     spaced(ctx, middle, (WIDTH - spacedWidth(ctx, middle, 4.8)) / 2, footerY, 4.8);
   }
   const host = window.location.host.toUpperCase();

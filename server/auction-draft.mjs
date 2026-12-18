@@ -77,6 +77,11 @@ function advance(room, now) {
 export function startDraft(record, now) {
   const { room } = record;
   const players = room.players.filter((player) => !player.captain);
+  const teamCount = room.settings?.teamCount;
+  if (teamCount && room.teams.length !== teamCount) {
+    const missing = teamCount - room.teams.length;
+    throw new HttpError(409, `Esta sala tem ${teamCount} times: ${missing === 1 ? 'falta 1 capitão' : `faltam ${missing} capitães`}.`);
+  }
   if (room.teams.length < 2 || players.length === 0) {
     throw new HttpError(409, 'Defina pelo menos dois capitães e cadastre um jogador para o leilão.');
   }

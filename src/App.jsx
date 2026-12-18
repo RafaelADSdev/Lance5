@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, Check, ChevronDown, CircleAlert, Clock3, Coins, Copy, Crown, DoorOpen, FlaskConical, Gavel, Link2, LoaderCircle,
-  Lock, LogOut, MessageCircle, Pencil, Plus, Radio, Share2, Shield, Shuffle, Trophy, UserRound, Users, X,
+  Lock, LogOut, MessageCircle, Pencil, Plus, Radio, Settings2, Share2, Shield, Shuffle, Trophy, UserRound, Users, X,
 } from 'lucide-react';
-import { STARTING_BALANCE, paceOf } from '../server/auction-rules.mjs';
+import { paceOf } from '../server/auction-rules.mjs';
+import { formatSummary, startingBalanceOf, teamCountOf, tournamentFormatOf } from '../server/tournament-format.mjs';
 import { Auction } from './Auction.jsx';
 import { AuthProvider, AuthScreen, useAuth } from './Auth.jsx';
 import { BrandIdentity } from './BrandIdentity.jsx';
@@ -12,6 +13,7 @@ import { Avatar, PlayerDialog, PlayersView, TeamsView } from './Roster.jsx';
 import './invites.css';
 import { RoomEntry } from './RoomEntry.jsx';
 import { TournamentView } from './Tournament.jsx';
+import { SettingsFields, formatProblemFor, roomSettings } from './RoomSettings.jsx';
 import { listJoinedRooms, roomHeaders, roomInviteUrl, roomUrl, useRoom } from './room.js';
 
 const tabs = [
@@ -32,7 +34,7 @@ function Brand({ onClick }) {
   );
 }
 
-function Header({ room, viewer, tab, setTab, onInvite, onRename, onNew, user, passwordRoom, onRooms, onSignOut }) {
+function Header({ room, viewer, tab, setTab, onInvite, onRename, onSettings, onNew, user, passwordRoom, onRooms, onSignOut }) {
   const menu = useRef(null);
   const accountMenu = useRef(null);
   const organizer = viewer?.role === 'organizer';
@@ -52,6 +54,7 @@ function Header({ room, viewer, tab, setTab, onInvite, onRename, onNew, user, pa
               <div className="room-dropdown">
                 <strong>{room.name}</strong>
                 <button onClick={() => { menu.current.open = false; onRename(); }}><Pencil size={16} /> Renomear sala</button>
+                <button onClick={() => { menu.current.open = false; onSettings(); }}><Settings2 size={16} /> Times, moedas e formato</button>
                 <button onClick={() => { menu.current.open = false; onNew(); }}><Plus size={16} /> Nova sala</button>
               </div>
             </details> : room && <span className="room-code spectator-code"><Radio size={14} /> {room.id}</span>}
@@ -72,7 +75,7 @@ function Header({ room, viewer, tab, setTab, onInvite, onRename, onNew, user, pa
   );
 }
 
-function ShellDialog({ title, onClose, children }) {
+function ShellDialog({ title, onClose, children, className = '' }) {
   const dialog = useRef(null);
   useEffect(() => {
     const element = dialog.current;
@@ -81,7 +84,7 @@ function ShellDialog({ title, onClose, children }) {
   }, []);
 
   return (
-    <dialog className="shell-dialog" ref={dialog} aria-label={title} onCancel={onClose} onClick={(event) => { if (event.target === dialog.current) onClose(); }}>
+    <dialog className={'shell-dialog ' + className} ref={dialog} aria-label={title} onCancel={onClose} onClick={(event) => { if (event.target === dialog.current) onClose(); }}>
       <div className="dialog-card">
         <header><h2>{title}</h2><button className="icon-button" type="button" aria-label="Fechar" onClick={onClose}><X size={21} /></button></header>
         {children}
@@ -228,17 +231,54 @@ function Invites({ room, invites, onClose }) {
   );
 }
 
+function SettingsDialog({ room, busy, onSave, onClose }) {
+  const captains = room.players.filter((player) => player.captain).length;
+  const initial = roomSettings(room);
+  const [value, setValue] = useState({ ...initial, teamCount: initial.teamCount ?? Math.max(captains, 2) });
+  const [error, setError] = useState('');
+  const draftLocked = room.status !== 'setup';
+  const formatLocked = Boolean(room.tournament);
+
+  async function save(event) {
+    event.preventDefault();
+    const problem = formatLocked ? '' : formatProblemFor(value);
+    if (problem) { setError(problem); return; }
+    const settings = {
+      ...(draftLocked ? {} : { teamCount: value.teamCount, startingBalance: value.startingBalance }),
+      ...(formatLocked ? {} : { tournament: value.tournament }),
+    };
+    if (!Object.keys(settings).length) { onClose(); return; }
+    if (await onSave(settings)) onClose();
+  }
+
+  return (
+    <ShellDialog title="Times, moedas e formato" onClose={onClose} className="settings-dialog">
+      <form onSubmit={save}>
+        <SettingsFields value={value} onChange={(next) => { setValue(next); setError(''); }} minimumTeams={captains}
+          locks={{
+            draft: draftLocked, format: formatLocked,
+            draftReason: draftLocked ? 'O leilão já começou: o número de times e as moedas ficaram fixos.' : captains ? `A sala já tem ${captains} ${captains === 1 ? 'capitão' : 'capitães'}.` : '',
+            formatReason: formatLocked ? 'Os jogos já foram sorteados. Cancele o sorteio na aba Jogos para mudar o formato.' : '',
+          }} />
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <div className="settings-dialog__actions">
+          <button className="button secondary" type="button" onClick={onClose}>Cancelar</button>
+          <button className="button primary" disabled={busy || (draftLocked && formatLocked)}>Salvar</button>
+        </div>
+      </form>
+    </ShellDialog>
+  );
+}
+
 function Rules({ room }) {
-  const [team] = room.teams;
-  const startingBalance = team
-    ? team.players.reduce((total, { price }) => total + (price ?? 0), team.balance)
-    : STARTING_BALANCE;
+  const startingBalance = startingBalanceOf(room);
+  const teamCount = teamCountOf(room);
   const pace = paceOf(room);
   return <div className="rules-strip" aria-label="Regras do leilão">
     <div><Shuffle size={19} /><span><strong>Ordem sorteada</strong><small>Qualquer capitão dá lance</small></span></div>
     <div><Clock3 size={19} /><span><strong>{pace.lotMs / 1000}s por lote</strong><small>Cada lance garante {pace.resetMs / 1000}s</small></span></div>
     <div><Coins size={19} /><span><strong>{startingBalance} moedas</strong><small>Por capitão</small></span></div>
-    <div><Users size={19} /><span><strong>5 por time</strong><small>Capitão + 4 jogadores</small></span></div>
+    <div><Users size={19} /><span><strong>{teamCount ? `${teamCount} times de 5` : '5 por time'}</strong><small>Capitão + 4 jogadores</small></span></div>
   </div>;
 }
 
@@ -296,6 +336,7 @@ function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot
   const room = snapshot?.room;
   const viewer = snapshot?.viewer;
   const page = tabs.find((item) => item.id === tab);
+  const pageDescription = tab === 'tournament' && room ? formatSummary(tournamentFormatOf(room), room.teams.length || teamCountOf(room)) + '.' : page.description;
   const liveAuction = tab === 'auction' && room?.status === 'live';
 
   useEffect(() => { document.title = brandTitle(user && !inRoom ? 'Minhas salas' : page.label); }, [inRoom, page, user]);
@@ -369,7 +410,7 @@ function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot
   return (
     <>
       <a className="skip-link" href="#main" onClick={(event) => { event.preventDefault(); content.current.focus(); }}>Ir para o conteúdo</a>
-      <Header room={room} viewer={viewer} tab={tab} setTab={navigate} onInvite={() => setModal('invite')} onRename={() => { setName(room.name); setModal('rename'); }} onNew={() => entry ? showRooms('create') : onPortal('create')} user={user} passwordRoom={Boolean(entry)} onRooms={showRooms} onSignOut={() => void auth.signOut().catch((error) => setNotice(error.message))} />
+      <Header room={room} viewer={viewer} tab={tab} setTab={navigate} onInvite={() => setModal('invite')} onRename={() => { setName(room.name); setModal('rename'); }} onSettings={() => setModal('settings')} onNew={() => entry ? showRooms('create') : onPortal('create')} user={user} passwordRoom={Boolean(entry)} onRooms={showRooms} onSignOut={() => void auth.signOut().catch((error) => setNotice(error.message))} />
       <main className="page-shell" id="main" ref={content} tabIndex={-1}>
         {room ? <>
           <div className={'page-heading' + (liveAuction ? ' page-heading-live' : '')}>
@@ -377,7 +418,7 @@ function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot
               <h1>{page.label}</h1>
               <div className="page-context">
                 <p className="room-label"><Trophy size={14} aria-hidden="true" /> {room.name}</p>
-                {!liveAuction && <p className="page-description">{page.description}</p>}
+                {!liveAuction && <p className="page-description">{pageDescription}</p>}
               </div>
             </div>
             <div className="heading-actions">
@@ -389,7 +430,7 @@ function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot
           {room.demo && <div className="connection-note demo-note"><FlaskConical size={17} /> Esta é uma sala de demonstração com jogadores fictícios.</div>}
           {accessNote && <div className="connection-note" role="status"><CircleAlert size={17} /> {accessNote}</div>}
           {connectionError && <div className="connection-note" role="status"><CircleAlert size={17} /> Conexão interrompida. Tentando reconectar.</div>}
-          {tab === 'auction' && <><Auction room={room} clockOffset={snapshot.clockOffset} viewer={viewer} token={token} sessionToken={sessionToken} onAdd={auctionPlayers} onRegister={() => edit(null)} onInvite={() => setModal('invite')} onTeams={() => navigate('teams')} onAction={action} busy={busy} /><Rules room={room} /></>}
+          {tab === 'auction' && <><Auction room={room} clockOffset={snapshot.clockOffset} viewer={viewer} token={token} sessionToken={sessionToken} onAdd={auctionPlayers} onRegister={() => edit(null)} onInvite={() => setModal('invite')} onTeams={() => navigate('teams')} onSettings={() => setModal('settings')} onAction={action} busy={busy} /><Rules room={room} /></>}
           {tab === 'players' && <PlayersView room={room} viewer={viewer} token={token} sessionToken={sessionToken} busy={busy} onEdit={edit}
             onSetCaptain={({ id, nick, riotId, lane, fill, captain }) => action({
               type: 'upsertPlayer', player: { id, nick, riotId, lane, fill, captain: !captain },
@@ -397,7 +438,7 @@ function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot
             onRemove={(id) => act({ type: 'removePlayer', id })} />}
           {tab === 'teams' && <TeamsView room={room} viewer={viewer} onSave={(team) => act({ type: 'upsertTeam', team })}
             onSwap={(playerIds) => action({ type: 'swapPlayers', playerIds })} />}
-          {tab === 'tournament' && <TournamentView room={room} viewer={viewer} busy={busy} onAction={action} />}
+          {tab === 'tournament' && <TournamentView room={room} viewer={viewer} busy={busy} onAction={action} onSettings={() => setModal('settings')} />}
         </> : user && !inRoom ? (
           <RoomLobby sessionToken={sessionToken} switching={switching} onCreate={() => onPortal('create')} onEnter={joinRoom} />
         ) : (
@@ -420,7 +461,9 @@ function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot
           </form>
         </ShellDialog>
       )}
-      {room && modal === 'player' && <PlayerDialog open existing={player} roomId={room.id} token={token} sessionToken={sessionToken} onClose={() => setModal(null)} onSave={savePlayer} />}
+      {room && modal === 'settings' && <SettingsDialog room={room} busy={busy} onClose={() => setModal(null)}
+        onSave={(settings) => action({ type: 'updateSettings', settings })} />}
+      {room && modal === 'player' && <PlayerDialog open existing={player} roomId={room.id} startingBalance={startingBalanceOf(room)} token={token} sessionToken={sessionToken} onClose={() => setModal(null)} onSave={savePlayer} />}
     </>
   );
 }

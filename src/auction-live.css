@@ -154,6 +154,7 @@
 .auction-turn__copy > strong em { color: var(--arena-accent); font-style: normal; font-weight: 700; }
 
 /* Setup figures that block the start */
+.auction-welcome__figures dd > small { margin-inline-start: 2px; color: var(--arena-muted); font-size: .55em; }
 .auction-welcome__figures > div.is-warn dd { color: #ffd88a; }
 .auction-welcome__figures > div.is-warn dt { color: #f3d79b; }
 

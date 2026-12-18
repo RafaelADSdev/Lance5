@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, AtSign, Check, CircleAlert, Clock3, Coins, Eye, EyeOff, Gavel, Globe, Hash, History, Link2, LoaderCircle, LockKeyhole, Plus, RefreshCw, Sparkles, UserCheck, Users } from 'lucide-react';
-import { STARTING_BALANCE } from '../server/auction-rules.mjs';
 import { BrandIdentity } from './BrandIdentity.jsx';
 import { brandTitle } from './brand.js';
 import { LanePicker, lanes } from './lanes.jsx';
+import { SettingsFields, defaultRoomSettings, formatProblemFor } from './RoomSettings.jsx';
 import './room-portal.css';
 
 const roomRoles = { organizer: 'Organizador', captain: 'Capitão', player: 'Jogador', spectator: 'Espectador' };
@@ -11,7 +11,7 @@ const roomCodePattern = '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{8}';
 const validRoomCode = new RegExp(`^${roomCodePattern}$`);
 const passwordMinimum = 6;
 const auctionRules = [
-  { icon: Coins, title: `${STARTING_BALANCE} moedas`, detail: 'Saldo de cada capitão' },
+  { icon: Coins, title: 'Suas regras', detail: 'Times, moedas e formato' },
   { icon: Users, title: '5 por time', detail: 'Capitão e 4 jogadores' },
   { icon: Clock3, title: 'Lance livre', detail: 'O relógio volta a cada lance' },
 ];
@@ -230,6 +230,7 @@ function PortalForm({ mode, roomId, openRoom, quickInvite, passwordRequired, dis
   const [visibility, setVisibility] = useState(initialVisibility);
   const [profile, setProfile] = useState(loadProfile);
   const [registrationKey, setRegistrationKey] = useState(0);
+  const [settings, setSettings] = useState(defaultRoomSettings);
   const creating = mode === 'create';
   const showsRoomStep = creating || (!quickInvite && !openRoom);
 
@@ -285,7 +286,14 @@ function PortalForm({ mode, roomId, openRoom, quickInvite, passwordRequired, dis
           {!roomId && <p className="room-portal__hint"><Link2 size={13} aria-hidden="true" /> Tem um link de convite? Cole no campo do código.</p>}
         </fieldset>
       )}
-      <RegistrationFields key={registrationKey} disabled={disabled} creating={creating} quickInvite={quickInvite} step={showsRoomStep ? 2 : undefined} profile={profile} onForget={forget} />
+      {creating && (
+        <fieldset className="room-portal__section" disabled={disabled}>
+          <legend><Step number={2}>O campeonato</Step></legend>
+          <SettingsFields value={settings} onChange={setSettings} />
+          <input type="hidden" name="settings" value={JSON.stringify(settings)} />
+        </fieldset>
+      )}
+      <RegistrationFields key={registrationKey} disabled={disabled} creating={creating} quickInvite={quickInvite} step={creating ? 3 : showsRoomStep ? 2 : undefined} profile={profile} onForget={forget} />
       {error && <p className="room-portal__error" role="alert"><CircleAlert size={17} aria-hidden="true" /> {error}</p>}
       <button className="button primary room-portal__submit" type="submit" disabled={disabled}>
         {busy ? (creating ? 'Criando sala…' : 'Entrando…') : (creating ? (visibility === 'open' ? 'Criar sala aberta' : 'Criar sala') : 'Entrar na sala')}
@@ -468,7 +476,10 @@ export function RoomPortal({ roomId, roomAccess, quickInvite = false, rooms = []
       const name = data.get('name').trim();
       if (!name) { setIssue('Informe o nome da sala.'); return; }
       const accessOptions = data.get('visibility') === 'open' ? { visibility: 'open' } : { password };
-      void run('form', async () => { await onCreate({ name, ...accessOptions, player }); saveProfile(player); });
+      const settings = JSON.parse(data.get('settings'));
+      const problem = formatProblemFor(settings);
+      if (problem) { setIssue(problem); return; }
+      void run('form', async () => { await onCreate({ name, ...accessOptions, settings, player }); saveProfile(player); });
       return;
     }
 
@@ -506,7 +517,7 @@ export function RoomPortal({ roomId, roomAccess, quickInvite = false, rooms = []
             <div className="room-portal__heading">
               {roomId && <p className="room-portal__invite">{openRoom ? <><Globe size={15} aria-hidden="true" /> Sala aberta</> : <><Link2 size={15} aria-hidden="true" /> Convite de sala</>}</p>}
               <h2 id="portal-access-heading">{openRoom ? roomAccess.name || 'Entre na sala' : roomId ? 'Entre pelo convite' : creating ? 'Organize a resenha' : 'Participe do leilão'}</h2>
-              {!checkingRoom && !error && <p>{creating ? 'Dois passos rápidos: a sala e o seu cadastro.' : joinPrompt}</p>}
+              {!checkingRoom && !error && <p>{creating ? 'Três passos: a sala, o campeonato e o seu cadastro.' : joinPrompt}</p>}
             </div>
             {checkingRoom ? <p className="room-portal__directory-status" role="status"><LoaderCircle size={15} className="room-portal__spinner" aria-hidden="true" /> Buscando a sala…</p>
               : roomId && error ? <p className="room-portal__error" role="alert"><CircleAlert size={17} aria-hidden="true" /> {error}</p>

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, ArrowRight, Check, ChevronDown, ChevronRight, Clock3, Coins, Crown, Gavel, Link2,
-  Pause, Play, Radio, Shuffle, TimerReset, Trophy, Users, UserRoundPlus, Volume2, VolumeX,
+  Pause, Play, Radio, Settings2, Shuffle, TimerReset, Trophy, Users, UserRoundPlus, Volume2, VolumeX,
 } from 'lucide-react';
 import { PACES, TEAM_SIZE, draftPool, maximumBid, openSlots, paceOf } from '../server/auction-rules.mjs';
 import { LaneIcon, lanes } from './lanes.jsx';
+import { teamCountOf } from '../server/tournament-format.mjs';
 import { Avatar, LaneBadge, ProfileDialog } from './Roster.jsx';
 import { TeamLogo, teamName } from './TeamIdentity.jsx';
 import { useAuctionSound } from './useAuctionSound.js';
@@ -148,12 +149,15 @@ function SetupDeck({ room, onAction, busy }) {
   );
 }
 
-function Welcome({ room, viewer, onAdd, onRegister, onInvite, onTeams, onAction, busy, sound }) {
+function Welcome({ room, viewer, onAdd, onRegister, onInvite, onTeams, onSettings, onAction, busy, sound }) {
   const organizer = viewer.role === 'organizer';
   const complete = room.status === 'complete';
+  const teamCount = teamCountOf(room);
   const count = room.players.length - room.teams.length;
-  const slots = room.teams.length * (TEAM_SIZE - 1);
-  const ready = room.teams.length >= 2 && count > 0 && count <= slots;
+  const slots = (teamCount ?? room.teams.length) * (TEAM_SIZE - 1);
+  const captainsReady = teamCount ? room.teams.length === teamCount : room.teams.length >= 2;
+  const missingCaptains = teamCount ? teamCount - room.teams.length : Math.max(0, 2 - room.teams.length);
+  const ready = captainsReady && count > 0 && count <= slots;
   const waitingForPlayers = room.players.every(({ id }) => id === viewer.playerId);
   const pace = paceOf(room);
   let button;
@@ -163,9 +167,11 @@ function Welcome({ room, viewer, onAdd, onRegister, onInvite, onTeams, onAction,
   if (complete) {
     button = <button className="button primary" onClick={onTeams}><Trophy size={17} aria-hidden="true" /> Ver os times <ArrowRight size={16} aria-hidden="true" /></button>;
     instruction = 'Confira os resultados e as escalações.';
-  } else if (organizer && room.teams.length >= 2 && count > slots) {
+  } else if (organizer && captainsReady && count > slots) {
     button = <button className="button primary" onClick={onAdd}><Users size={17} aria-hidden="true" /> Revisar jogadores <ArrowRight size={16} aria-hidden="true" /></button>;
-    instruction = 'Há mais jogadores que vagas. Ajuste a lista ou indique mais capitães.';
+    instruction = teamCount
+      ? `Há ${count} jogadores para ${slots} vagas (${teamCount} times de 4). Tire ${count - slots} da lista ou aumente o número de times.`
+      : 'Há mais jogadores que vagas. Ajuste a lista ou indique mais capitães.';
   } else if (organizer && ready) {
     instruction = 'Os jogadores entram em ordem sorteada e qualquer capitão dá lance a qualquer momento. Sem lance, o jogador vai por 1 moeda para o time com mais saldo.';
   } else if (organizer && room.access === 'password' && !room.demo && waitingForPlayers) {
@@ -176,7 +182,9 @@ function Welcome({ room, viewer, onAdd, onRegister, onInvite, onTeams, onAction,
       : 'Compartilhe o link ou envie o código e a senha da sala.';
   } else if (organizer) {
     button = <button className="button primary" onClick={onAdd}>{room.players.length ? <Users size={17} aria-hidden="true" /> : <UserRoundPlus size={17} aria-hidden="true" />} {room.players.length ? 'Gerenciar jogadores' : 'Cadastrar jogadores'} <ArrowRight size={16} aria-hidden="true" /></button>;
-    instruction = 'Cadastre a galera e escolha pelo menos dois capitães para liberar o leilão.';
+    instruction = teamCount
+      ? `Esta sala tem ${teamCount} times. ${room.teams.length ? `Já são ${room.teams.length} capitães: ` : ''}${missingCaptains > 0 ? `falta${missingCaptains === 1 ? '' : 'm'} ${missingCaptains} para liberar o leilão.` : 'marque os capitães na lista de jogadores.'}`
+      : 'Cadastre a galera e escolha pelo menos dois capitães para liberar o leilão.';
   } else {
     instruction = `O leilão começa quando o organizador iniciar. Cada jogador fica ${seconds(pace.lotMs)} em leilão, em ordem sorteada.`;
   }
@@ -189,9 +197,9 @@ function Welcome({ room, viewer, onAdd, onRegister, onInvite, onTeams, onAction,
     { label: 'Moedas gastas', value: paid.reduce((total, entry) => total + entry.amount, 0) },
     { label: topNick ? 'Maior compra · ' + topNick : 'Maior compra', value: top?.amount ?? 0 },
   ] : [
-    { label: 'Jogadores no leilão', value: count, warn: room.teams.length >= 2 && count > slots },
-    { label: 'Capitães', value: room.teams.length, warn: room.players.length > 0 && room.teams.length < 2 },
-    { label: count > slots && room.teams.length >= 2 ? `Vagas no draft · sobram ${count - slots}` : 'Vagas no draft', value: slots },
+    { label: 'Jogadores no leilão', value: count, warn: captainsReady && count > slots },
+    { label: 'Capitães', value: room.teams.length, of: teamCount, warn: room.players.length > 0 && !captainsReady },
+    { label: count > slots && captainsReady ? `Vagas no draft · sobram ${count - slots}` : 'Vagas no draft', value: slots },
   ];
 
   const showSetup = organizer && ready && room.status === 'setup';
@@ -201,11 +209,18 @@ function Welcome({ room, viewer, onAdd, onRegister, onInvite, onTeams, onAction,
       <div className="auction-welcome__body">
         <h2 id="auction-welcome-heading">{complete ? <>Times <em>definidos.</em></> : <>O draft <em>começa aqui.</em></>}</h2>
         <p>{instruction}</p>
-        {button && <div className="auction-welcome__actions">{button}{secondary}</div>}
+        {(button || (organizer && room.status === 'setup')) && (
+          <div className="auction-welcome__actions">
+            {button}{secondary}
+            {organizer && room.status === 'setup' && onSettings && (
+              <button className="button secondary" onClick={onSettings}><Settings2 size={17} aria-hidden="true" /> Times, moedas e formato</button>
+            )}
+          </div>
+        )}
       </div>
       {showSetup && <SetupDeck room={room} onAction={onAction} busy={busy} />}
       <dl className="auction-welcome__figures">
-        {figures.map(({ label, value, warn }) => <div key={label} className={warn ? 'is-warn' : undefined}><dt>{label}</dt><dd>{numberLabel(value)}</dd></div>)}
+        {figures.map(({ label, value, of, warn }) => <div key={label} className={warn ? 'is-warn' : undefined}><dt>{label}</dt><dd>{numberLabel(value)}{of ? <small>/{numberLabel(of)}</small> : null}</dd></div>)}
       </dl>
     </section>
   );
@@ -622,7 +637,7 @@ function Results({ room, find }) {
   );
 }
 
-export function Auction({ room, clockOffset = 0, viewer, token, sessionToken, onAdd, onRegister, onInvite, onTeams, onAction, busy }) {
+export function Auction({ room, clockOffset = 0, viewer, token, sessionToken, onAdd, onRegister, onInvite, onTeams, onSettings, onAction, busy }) {
   const [profile, setProfile] = useState(null);
   const sound = useAuctionSound({ room, clockOffset });
   const players = useMemo(() => new Map(room.players.map((player) => [player.id, player])), [room.players]);
@@ -633,7 +648,7 @@ export function Auction({ room, clockOffset = 0, viewer, token, sessionToken, on
     <div className="auction-floor">
       {live ?
         <LiveStage room={room} clockOffset={clockOffset} find={find} viewer={viewer} onAction={onAction} onProfile={setProfile} busy={busy} sound={sound} /> :
-        <Welcome room={room} viewer={viewer} onAdd={onAdd} onRegister={onRegister} onInvite={onInvite} onTeams={onTeams} onAction={onAction} busy={busy} sound={sound} />}
+        <Welcome room={room} viewer={viewer} onAdd={onAdd} onRegister={onRegister} onInvite={onInvite} onTeams={onTeams} onSettings={onSettings} onAction={onAction} busy={busy} sound={sound} />}
       <aside className="auction-floor__side" aria-label="Times e compras">
         <TeamsBoard room={room} find={find} onTeams={onTeams} />
         {live && <Pool room={room} find={find} />}
