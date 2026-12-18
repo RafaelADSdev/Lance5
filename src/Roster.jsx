@@ -1,11 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  Activity, ArrowLeftRight, Check, CircleAlert, Coins, Crown, Download, ExternalLink,
-  ImagePlus, LoaderCircle, Pencil, Plus, RefreshCw, Search, Swords,
+  Activity, ArrowLeftRight, Check, CircleAlert, CircleCheck, Coins, Crown, Download, ExternalLink,
+  ImagePlus, Info, LoaderCircle, Pencil, Plus, RefreshCw, Search, Swords,
   Trash2, UserPlus, Users, X,
 } from 'lucide-react';
 import { STARTING_BALANCE } from '../server/auction-rules.mjs';
-import { LaneIcon, LaneSelect, lanes } from './lanes.jsx';
+import { LaneIcon, LanePicker, lanes } from './lanes.jsx';
 import { OpggProfile } from './OpggProfile.jsx';
 import { TeamDialog } from './TeamDialog.jsx';
 import { TeamLogo, teamName } from './TeamIdentity.jsx';
@@ -44,7 +44,7 @@ export function LaneBadge({ lane, fill }) {
 }
 
 function CaptainBadge() {
-  return <span className="roster-captain"><Crown size={14} aria-hidden="true" /> Capitão</span>;
+  return <span className="roster-captain" title="Capitão"><Crown size={14} aria-hidden="true" /> <span>Capitão</span></span>;
 }
 
 function RosterEmpty({ icon: Icon, title, description }) {
@@ -200,106 +200,242 @@ export function ProfileDialog({ roomId, player, token, sessionToken, canRefresh,
   );
 }
 
+const laneOrder = Object.keys(lanes);
+const sortOptions = [
+  { id: 'signup', label: 'Cadastro' },
+  { id: 'lane', label: 'Lane' },
+  { id: 'nick', label: 'Nick' },
+];
+
+function readiness(room) {
+  const captains = room.players.filter((player) => player.captain).length;
+  const players = room.players.length - captains;
+  const slots = captains * (teamSize - 1);
+  if (captains < 2) {
+    return { tone: 'warn', players, slots, text: captains ? 'Marque mais um capitão: o leilão precisa de pelo menos 2 times.' : 'Marque pelo menos 2 capitães para formar os times.' };
+  }
+  if (!players) return { tone: 'warn', players, slots, text: 'Cadastre os jogadores que vão a leilão.' };
+  if (players > slots) {
+    const extra = players - slots;
+    return { tone: 'warn', players, slots, text: `${extra} ${extra === 1 ? 'jogador a mais' : 'jogadores a mais'} que vagas. Marque mais um capitão ou remova alguém.` };
+  }
+  if (players < slots) {
+    const missing = slots - players;
+    return { tone: 'info', players, slots, text: `Dá para começar, mas ${missing === 1 ? 'falta 1 jogador' : `faltam ${missing} jogadores`} para completar todos os times.` };
+  }
+  return { tone: 'ok', players, slots, text: `Tudo pronto: ${captains} times completos de ${teamSize}.` };
+}
+
+function ReadinessBoard({ room, canEdit, onAdd }) {
+  const state = readiness(room);
+  const captains = room.players.length - state.players;
+  const progress = state.slots ? Math.min(100, Math.round((state.players / state.slots) * 100)) : 0;
+  const ToneIcon = state.tone === 'ok' ? CircleCheck : state.tone === 'warn' ? CircleAlert : Info;
+
+  return (
+    <div className="roster-ready">
+      <dl className="roster-ready__figures">
+        <div><dt><Users size={15} aria-hidden="true" /> Inscritos</dt><dd>{room.players.length}</dd></div>
+        <div><dt><Crown size={15} aria-hidden="true" /> Capitães</dt><dd>{captains}</dd></div>
+        <div className="roster-ready__slots">
+          <dt><Swords size={15} aria-hidden="true" /> Vagas no leilão</dt>
+          <dd>{state.players}<small>/{state.slots}</small></dd>
+          <span className={`roster-ready__bar is-${state.tone}`} aria-hidden="true"><span style={{ width: `${progress}%` }} /></span>
+        </div>
+      </dl>
+      {room.status === 'setup' && (
+        <p className={`roster-ready__status is-${state.tone}`} role="status"><ToneIcon size={16} aria-hidden="true" /> {state.text}</p>
+      )}
+      {canEdit && (
+        <button type="button" className="roster-button roster-button--primary roster-ready__add" onClick={onAdd}>
+          <UserPlus size={17} aria-hidden="true" /> Cadastrar jogador
+        </button>
+      )}
+    </div>
+  );
+}
+
+function sortPlayers(players, order) {
+  const list = [...players];
+  if (order === 'nick') return list.sort((a, b) => a.nick.localeCompare(b.nick, 'pt-BR', { sensitivity: 'base' }));
+  if (order === 'lane') return list.sort((a, b) => laneOrder.indexOf(a.lane) - laneOrder.indexOf(b.lane) || Number(b.captain) - Number(a.captain));
+  return list.sort((a, b) => Number(b.captain) - Number(a.captain));
+}
+
+function teamPlacements(room) {
+  const byId = new Map(room.players.map((player) => [player.id, player]));
+  const placements = new Map();
+  for (const team of room.teams) {
+    const captain = byId.get(team.captainId);
+    const name = teamName(team, captain);
+    placements.set(team.captainId, { team, captain, name, price: null });
+    for (const { playerId, price } of team.players) placements.set(playerId, { team, captain, name, price });
+  }
+  return placements;
+}
+
+function TeamPlacement({ placement }) {
+  if (!placement) return <span className="roster-table__none">Sem time</span>;
+  return (
+    <span className="roster-placement">
+      <TeamLogo team={placement.team} className="roster-placement__logo" fallback={<Avatar player={placement.captain} className="roster-placement__logo" />} />
+      <span><strong>{placement.name}</strong><small>{placement.price == null ? 'Capitão' : `${placement.price} ${placement.price === 1 ? 'moeda' : 'moedas'}`}</small></span>
+    </span>
+  );
+}
+
+function RiotLink({ player, onOpen, empty = null }) {
+  if (!player.riotId) return empty;
+  return (
+    <button className="roster-profile-button" type="button" onClick={onOpen} aria-label={`Ver perfil de ${player.nick} no OP.GG`}>
+      <Activity size={14} aria-hidden="true" /><span>{player.riotId}</span><span className="roster-profile-button__label">OP.GG</span>
+    </button>
+  );
+}
+
 export function PlayersView({ room, viewer, token, sessionToken, busy, onEdit, onSetCaptain, onRemove }) {
   const canEdit = viewer?.role === 'organizer' && room.status === 'setup';
   const [lane, setLane] = useState('');
   const [query, setQuery] = useState('');
+  const [order, setOrder] = useState('signup');
   const [removeId, setRemoveId] = useState(null);
   const [profileId, setProfileId] = useState(null);
   const selectedForRemoval = room.players.find((player) => player.id === removeId);
   const selectedProfile = room.players.find((player) => player.id === profileId);
   const playerCount = room.players.length;
-  const text = query.trim().toLocaleLowerCase('pt-BR');
-  // Captains first, then everyone else in registration order.
-  const visiblePlayers = room.players
-    .filter((player) => (!lane || player.lane === lane) && (!text || player.nick.toLocaleLowerCase('pt-BR').includes(text) || player.riotId?.toLocaleLowerCase('pt-BR').includes(text)))
-    .sort((a, b) => Number(b.captain) - Number(a.captain));
   const captainCount = room.players.filter((player) => player.captain).length;
+  const teamsNeeded = room.status === 'setup' && captainCount >= 2 ? captainCount : 0;
+  const fillCount = room.players.filter((player) => player.fill || player.lane === 'fill').length;
+  const text = query.trim().toLocaleLowerCase('pt-BR');
+  const visiblePlayers = sortPlayers(room.players.filter((player) => (!lane || player.lane === lane)
+    && (!text || player.nick.toLocaleLowerCase('pt-BR').includes(text) || player.riotId?.toLocaleLowerCase('pt-BR').includes(text))), order);
+  const laneCounts = Object.fromEntries(laneOrder.map((id) => [id, room.players.filter((player) => player.lane === id).length]));
+  const drafted = room.status !== 'setup';
+  const placements = useMemo(() => (drafted ? teamPlacements(room) : null), [drafted, room]);
+  const shortLanes = teamsNeeded ? laneOrder.filter((id) => id !== 'fill' && laneCounts[id] < teamsNeeded) : [];
+
+  function clearFilters() {
+    setLane('');
+    setQuery('');
+  }
 
   return (
     <section className="roster-players" aria-label="Lista de jogadores">
-      <div className="roster-panel__toolbar roster-players__toolbar">
-        <div className="roster-panel__stats">
-          <span className="roster-panel__count"><Users size={17} aria-hidden="true" /><b>{playerCount}</b> {playerCount === 1 ? 'jogador' : 'jogadores'}</span>
-          <span className="roster-panel__count"><Crown size={17} aria-hidden="true" /><b>{captainCount}</b> {captainCount === 1 ? 'capitão' : 'capitães'}</span>
-        </div>
-        {canEdit && (
-          <button type="button" className="roster-button roster-button--primary" onClick={() => onEdit(null)}>
-            <UserPlus size={17} aria-hidden="true" /> Cadastrar<span className="roster-button__extra"> jogador</span>
-          </button>
-        )}
-      </div>
+      <ReadinessBoard room={room} canEdit={canEdit} onAdd={() => onEdit(null)} />
       {playerCount > 0 && (
-        <div className="roster-lane-filter" role="group" aria-label="Filtrar jogadores por lane principal">
-          <button type="button" aria-pressed={!lane} onClick={() => setLane('')}>Todos <span>{playerCount}</span></button>
-          {Object.entries(lanes).map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={lane === id} onClick={() => setLane(id)}>
-              <LaneIcon lane={id} /> {label} <span>{room.players.filter((player) => player.lane === id).length}</span>
-            </button>
-          ))}
-          {playerCount > 8 && (
-            <label className="roster-search">
-              <Search size={15} aria-hidden="true" />
-              <input type="search" placeholder="Buscar nick ou Riot ID" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar jogador" />
-            </label>
+        <div className="roster-filters">
+          <div className="roster-lane-filter" role="group" aria-label="Filtrar jogadores por lane principal">
+            <button type="button" aria-pressed={!lane} onClick={() => setLane('')}>Todos <span>{playerCount}</span></button>
+            {Object.entries(lanes).map(([id, label]) => {
+              const short = shortLanes.includes(id);
+              return (
+                <button key={id} type="button" aria-pressed={lane === id} onClick={() => setLane(lane === id ? '' : id)} className={short ? 'is-short' : undefined}
+                  title={short ? `${laneCounts[id]} de ${teamsNeeded}: falta ${label} para ter um por time` : undefined}>
+                  <LaneIcon lane={id} /> {label} <span>{laneCounts[id]}{teamsNeeded && id !== 'fill' ? `/${teamsNeeded}` : ''}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="roster-filters__tools">
+            {playerCount > 6 && (
+              <label className="roster-search">
+                <Search size={15} aria-hidden="true" />
+                <input type="search" placeholder="Buscar nick ou Riot ID" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar jogador" />
+              </label>
+            )}
+            <div className="roster-sort" role="group" aria-label="Ordenar jogadores">
+              <span aria-hidden="true">Ordem</span>
+              {sortOptions.map(({ id, label }) => (
+                <button key={id} type="button" aria-pressed={order === id} onClick={() => setOrder(id)}>{label}</button>
+              ))}
+            </div>
+          </div>
+          {shortLanes.length > 0 && (
+            <p className="roster-filters__note">
+              <CircleAlert size={14} aria-hidden="true" />
+              <span>Para {teamsNeeded} times, falta gente de <strong>{shortLanes.map((id) => lanes[id]).join(', ')}</strong>.
+                {fillCount > 0 && ` ${fillCount} ${fillCount === 1 ? 'jogador aceita' : 'jogadores aceitam'} Fill e ${fillCount === 1 ? 'pode' : 'podem'} cobrir.`}</span>
+            </p>
           )}
         </div>
       )}
       <div className="roster-panel roster-player-list">
         {visiblePlayers.length > 0 ? (
-          <table className="roster-table">
+          <table className={`roster-table${drafted ? ' roster-table--drafted' : ''}`}>
             <thead>
               <tr>
                 <th scope="col">Jogador</th>
                 <th scope="col">Lane</th>
-                <th scope="col" className="roster-table__role">Função</th>
+                <th scope="col" className="roster-table__riot">Riot ID</th>
+                {drafted && <th scope="col" className="roster-table__team">Time</th>}
                 {canEdit && <th scope="col" className="roster-table__actions">Ações</th>}
               </tr>
             </thead>
             <tbody>
-              {visiblePlayers.map((player) => (
-                <tr key={player.id} className={player.captain ? 'roster-table__captain' : undefined}>
+              {visiblePlayers.map((player, index) => (
+                <Fragment key={player.id}>
+                {order === 'lane' && player.lane !== visiblePlayers[index - 1]?.lane && (
+                  <tr className="roster-table__group">
+                    <th scope="colgroup" colSpan={3 + Number(canEdit) + Number(drafted)}>
+                      <LaneIcon lane={player.lane} /> {lanes[player.lane] ?? 'Fill'}
+                      <span>{visiblePlayers.filter((item) => item.lane === player.lane).length}</span>
+                    </th>
+                  </tr>
+                )}
+                <tr className={player.captain ? 'roster-table__captain' : undefined}>
                   <th scope="row">
                     <div className="roster-person">
                       <Avatar player={player} />
                       <div className="roster-person__name">
-                        <strong>{player.nick}</strong>
-                        {player.riotId && (
-                          <button className="roster-profile-button" type="button" onClick={() => setProfileId(player.id)} aria-label={`Ver perfil de ${player.nick} no OP.GG`}>
-                            <Activity size={14} aria-hidden="true" /><span>{player.riotId}</span><span className="roster-profile-button__label">OP.GG</span>
-                          </button>
-                        )}
-                        {player.captain && <span className="roster-person__mobile-role">Capitão</span>}
+                        <span className="roster-person__line">
+                          <strong>{player.nick}</strong>
+                          {player.captain && <CaptainBadge />}
+                        </span>
+                        <span className="roster-person__mobile-riot"><RiotLink player={player} onOpen={() => setProfileId(player.id)} /></span>
                       </div>
                     </div>
                   </th>
                   <td className="roster-table__lane"><LaneBadge lane={player.lane} fill={player.fill} /></td>
-                  <td className="roster-table__role">{player.captain ? <CaptainBadge /> : 'Jogador'}</td>
+                  <td className="roster-table__riot">
+                    <RiotLink player={player} onOpen={() => setProfileId(player.id)} empty={<span className="roster-table__none" title="Sem Riot ID" aria-label="Sem Riot ID">—</span>} />
+                  </td>
+                  {drafted && <td className="roster-table__team"><TeamPlacement placement={placements.get(player.id)} /></td>}
                   {canEdit && (
                     <td className="roster-table__actions">
                       <div>
-                        <button className={'roster-icon-button' + (player.captain ? ' roster-icon-button--captain' : '')} type="button"
+                        <button className={'roster-icon-button' + (player.captain ? ' roster-icon-button--captain' : '')} type="button" aria-pressed={player.captain}
                           onClick={() => onSetCaptain(player)} disabled={busy} title={player.captain ? 'Retirar capitania' : 'Tornar capitão'}
                           aria-label={player.captain ? `Retirar capitania de ${player.nick}` : `Tornar ${player.nick} capitão`}>
                           <Crown size={16} aria-hidden="true" />
                         </button>
-                        <button className="roster-icon-button" type="button" onClick={() => onEdit(player)} aria-label={`Editar ${player.nick}`}>
+                        <button className="roster-icon-button" type="button" onClick={() => onEdit(player)} title="Editar" aria-label={`Editar ${player.nick}`}>
                           <Pencil size={16} aria-hidden="true" />
                         </button>
-                        <button className="roster-icon-button roster-icon-button--danger" type="button" onClick={() => setRemoveId(player.id)} aria-label={`Remover ${player.nick}`}>
+                        <button className="roster-icon-button roster-icon-button--danger" type="button" onClick={() => setRemoveId(player.id)} title="Remover" aria-label={`Remover ${player.nick}`}>
                           <Trash2 size={16} aria-hidden="true" />
                         </button>
                       </div>
                     </td>
                   )}
                 </tr>
+                </Fragment>
               ))}
             </tbody>
           </table>
-        ) : lane ? (
-          <RosterEmpty icon={Users} title={`Sem jogadores de ${lanes[lane]}`} description="Escolha outra lane para ver os participantes." />
+        ) : lane || text ? (
+          <div className="roster-empty">
+            <span className="roster-empty__icon"><Search size={22} aria-hidden="true" /></span>
+            <h2>{text ? `Ninguém encontrado para “${query.trim()}”` : `Sem jogadores de ${lanes[lane]}`}</h2>
+            <p>{text ? 'Confira o nick ou o Riot ID digitado.' : 'Escolha outra lane para ver os participantes.'}</p>
+            <button type="button" className="roster-button" onClick={clearFilters}><X size={15} aria-hidden="true" /> Limpar filtros</button>
+          </div>
         ) : (
-          <RosterEmpty icon={Users} title="Nenhum jogador cadastrado" description={canEdit ? 'Cadastre a galera e marque quem vai ser capitão.' : 'Aguardando o cadastro dos participantes.'} />
+          <div className="roster-empty">
+            <span className="roster-empty__icon"><Users size={22} aria-hidden="true" /></span>
+            <h2>Nenhum jogador cadastrado</h2>
+            <p>{canEdit ? 'Cadastre a galera aqui ou mande o convite para cada um se inscrever.' : 'Aguardando o cadastro dos participantes.'}</p>
+            {canEdit && <button type="button" className="roster-button roster-button--primary" onClick={() => onEdit(null)}><UserPlus size={16} aria-hidden="true" /> Cadastrar o primeiro</button>}
+          </div>
         )}
       </div>
       {selectedForRemoval && canEdit && <RemoveDialog player={selectedForRemoval} onClose={() => setRemoveId(null)} onRemove={onRemove} />}
@@ -531,7 +667,7 @@ function PlayerForm({ existing, roomId, token, sessionToken, onClose, onSave }) 
   const riotHelp = useId();
 
   async function importProfile() {
-    const value = riotId.trim();
+    const value = riotId.trim().replace(/\s*#\s*/, '#');
     if (!/^[^#]+#[^#]+$/.test(value)) {
       setNotice('');
       setError('Digite o Riot ID com a tag, como Nome#BR1.');
@@ -591,7 +727,7 @@ function PlayerForm({ existing, roomId, token, sessionToken, onClose, onSave }) 
       await onSave({
         id: existing?.id,
         nick: nick.trim(),
-        riotId: riotId.trim(),
+        riotId: riotId.trim().replace(/\s*#\s*/, '#'),
         photo: photo === (existing?.photo ?? '') ? undefined : photo,
         lane,
         fill: fill || lane === 'fill',
@@ -624,20 +760,15 @@ function PlayerForm({ existing, roomId, token, sessionToken, onClose, onSave }) 
             </div>
           </div>
         </div>
-        <div className="roster-form__identity">
-          <label className="roster-form__field">
-            <span className="roster-form__label">Nick</span>
-            <input name="nick" value={nick} onChange={(event) => setNick(event.target.value)} placeholder="Nick do jogador" maxLength={32} required data-dialog-focus disabled={busy === 'save'} />
-          </label>
-          <label className="roster-form__field">
-            <span className="roster-form__label">Lane principal</span>
-            <LaneSelect value={lane} onChange={(event) => setLane(event.target.value)} disabled={busy === 'save'} />
-          </label>
-        </div>
+        <label className="roster-form__field">
+          <span className="roster-form__label">Nick</span>
+          <input name="nick" value={nick} onChange={(event) => setNick(event.target.value)} placeholder="Nick do jogador" maxLength={32} required data-dialog-focus disabled={busy === 'save'} />
+        </label>
+        <LanePicker value={lane} onChange={setLane} disabled={busy === 'save'} />
         <div className="roster-form__field">
           <label className="roster-form__label" htmlFor={riotHelp + '-id'}>Riot ID <span>Opcional</span></label>
           <div className="roster-form__riot">
-            <input id={riotHelp + '-id'} name="riotId" value={riotId} onChange={(event) => setRiotId(event.target.value)} placeholder="Nome#BR1" maxLength={50} aria-describedby={riotHelp} disabled={busy === 'save' || busy === 'profile'} />
+            <input id={riotHelp + '-id'} name="riotId" value={riotId} onChange={(event) => setRiotId(event.target.value)} onBlur={() => setRiotId((value) => value.trim().replace(/\s*#\s*/, '#'))} placeholder="Nome#BR1" maxLength={50} aria-describedby={riotHelp} disabled={busy === 'save' || busy === 'profile'} />
             <button className="roster-button" type="button" onClick={importProfile} disabled={Boolean(busy)}>
               {busy === 'profile' ? <LoaderCircle className="roster-spinner" size={16} aria-hidden="true" /> : <Search size={16} aria-hidden="true" />}
               {busy === 'profile' ? 'Buscando…' : 'Buscar ícone'}
