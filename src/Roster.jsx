@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  Activity, ArrowLeftRight, Check, CircleAlert, Coins, Crown, ExternalLink,
+  Activity, ArrowLeftRight, Check, CircleAlert, Coins, Crown, Download, ExternalLink,
   ImagePlus, LoaderCircle, Pencil, Plus, RefreshCw, Search, Swords,
   Trash2, UserPlus, Users, X,
 } from 'lucide-react';
@@ -399,7 +399,24 @@ export function TeamsView({ room, viewer, onSave, onSwap }) {
   }
   const swap = canSwap ? { selected: swapFrom, busy: swapping, onPick: (choice) => void pickSwap(choice) } : undefined;
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
   const playerById = new Map(room.players.map((player) => [player.id, player]));
+  const teamsReady = room.teams.length >= 2 && room.teams.every((team) => playerById.has(team.captainId)
+    && 1 + team.players.filter((pick) => playerById.has(pick.playerId) && pick.playerId !== team.captainId).length >= teamSize);
+
+  async function exportImage() {
+    setExporting(true);
+    setExportError('');
+    try {
+      const { downloadLineupImage } = await import('./lineupImage.js');
+      await downloadLineupImage(room);
+    } catch (error) {
+      setExportError(error?.message || 'Não foi possível gerar a imagem.');
+    } finally {
+      setExporting(false);
+    }
+  }
   const captains = new Set(room.teams.map((team) => team.captainId));
   const eligible = room.players.filter((player) => !player.captain && !captains.has(player.id));
   const canEdit = viewer?.role === 'organizer' && Boolean(onSave);
@@ -427,7 +444,14 @@ export function TeamsView({ room, viewer, onSave, onSwap }) {
             </div>
             {canCreate && !eligible.length && room.teams.length > 0 && <p>Cadastre um jogador sem time para criar outro.</p>}
             {canSwap && <p role="status">{swapFrom ? `Escolha o jogador de outro time que vai trocar de lugar com ${swapFrom.nick}.` : 'Para trocar jogadores entre times, toque no ícone de troca ao lado de um jogador.'}</p>}
+            {exportError && <p className="roster-form__error" role="alert">{exportError}</p>}
           </div>
+          {teamsReady && (
+            <button className="roster-button" type="button" disabled={exporting} onClick={() => void exportImage()}>
+              {exporting ? <LoaderCircle className="roster-spinner" size={17} aria-hidden="true" /> : <Download size={17} aria-hidden="true" />}
+              {exporting ? 'Gerando imagem…' : 'Exportar imagem'}
+            </button>
+          )}
           {canCreate && (
             <button className="roster-button roster-button--primary" type="button" disabled={!eligible.length} onClick={() => setEditor({ team: null })}>
               <Plus size={17} aria-hidden="true" /> Criar time
