@@ -34,7 +34,7 @@ export function createAuctionClock(store, {
   function watch({ room }) {
     if (scheduled.get(room.id)?.deadlineAt === room.deadlineAt) return;
     cancel(room.id);
-    if (room.status === 'live') {
+    if (room.status === 'live' && Number.isFinite(room.deadlineAt)) {
       arm(room.id, room.deadlineAt, Math.max(0, room.deadlineAt - now()));
     }
   }

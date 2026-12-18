@@ -1,14 +1,13 @@
-import { createHmac, randomInt, randomUUID } from 'node:crypto';
-import { STARTING_BALANCE } from './auction-rules.mjs';
+import { createHmac, randomUUID } from 'node:crypto';
+import { bid, expire, extend, migrateLegacyDraft, nominate, pause, resume, setPace, startDraft } from './auction-draft.mjs';
+import { DEFAULT_PACE, STARTING_BALANCE, TEAM_SIZE, draftPool } from './auction-rules.mjs';
 import { HttpError } from './errors.mjs';
 import { hash, token } from './store.mjs';
 import logoCatalog from './team-logos.json' with { type: 'json' };
 import { clearTournament, drawTournament, setMatchResult, syncTournamentTeams } from './tournament.mjs';
 
-const TEAM_SIZE = 5;
 const MAX_PLAYERS = 60;
 const MAX_SPECTATOR_SESSIONS = 140;
-const LOT_MS = 10_000;
 const LANES = new Set(['top', 'jungle', 'mid', 'adc', 'support', 'fill']);
 const TEAM_LOGO_IDS = new Set(Object.values(logoCatalog).flatMap(({ teams }) => teams.map(({ id }) => id)));
 const DEMO_PLAYERS = [
@@ -95,12 +94,10 @@ export function createRoom(store, input, { userId = null, password, open = false
       bid: null,
       history: [],
       deadlineAt: null,
-      turnCaptainId: null,
-      turnDirection: 1,
-      turnVersion: 0,
+      format: 'nomination',
+      pace: DEFAULT_PACE,
     },
     auth: { organizerHash: hash(organizerToken), organizerUserId: userId, captains: {}, captainUserIds: {} },
-    turn: null,
     revision: 1,
   };
   let organizer;
@@ -197,8 +194,7 @@ export function snapshot(record, viewer, serverTime) {
   const room = {
     ...record.room,
     queue: [],
-    upcomingCount: record.room.queue.length,
-    currentWasRequeued: record.requeuedPlayerIds?.includes(record.room.currentId) ?? false,
+    upcomingCount: record.room.status === 'live' ? draftPool(record.room).length : 0,
   };
   const organizerPlayerId = viewer.role === 'organizer' ? record.auth.organizerPlayerId : undefined;
   const publicViewer = organizerPlayerId ? { ...viewer, playerId: organizerPlayerId } : viewer;
@@ -395,168 +391,39 @@ function swapPlayers(room, input) {
   second.team.balance -= difference;
 }
 
-function openSlots(team) {
-  return TEAM_SIZE - 1 - team.players.length;
-}
-
-function maximumBid(team) {
-  const available = openSlots(team);
-  return available > 0 ? team.balance - (available - 1) : 0;
-}
-
-function selectTurn(record, includeCurrent = false) {
-  const { room, turn } = record;
-  const lastIndex = room.teams.length - 1;
-  let { index } = turn;
-  let direction = room.turnDirection;
-  const minimum = (room.bid?.amount ?? 0) + 1;
-  room.turnCaptainId = null;
-  room.turnVersion += 1;
-
-  for (let attempt = 0; attempt < lastIndex * 2; attempt += 1) {
-    if (attempt > 0 || !includeCurrent) index += direction;
-    if (index === 0) direction = 1;
-    if (index === lastIndex) direction = -1;
-
-    const team = room.teams[index];
-    if (team.captainId === room.bid?.captainId || turn.passed.includes(team.captainId) ||
-        maximumBid(team) < minimum) continue;
-
-    turn.index = index;
-    room.turnDirection = direction;
-    room.turnCaptainId = team.captainId;
-    return;
-  }
-}
-
-function startAuction(record, now) {
-  const { room } = record;
-  requireSetup(room);
-  const players = room.players.filter((player) => !player.captain).map(({ id }) => id);
-  if (room.teams.length < 2 || players.length === 0) {
-    throw new HttpError(409, 'Defina pelo menos dois capitães e cadastre um jogador para o leilão.');
-  }
-  if (players.length > room.teams.length * (TEAM_SIZE - 1)) {
-    throw new HttpError(409, 'Há mais jogadores do que vagas. Defina mais capitães ou ajuste a lista.');
-  }
-  for (let index = players.length - 1; index > 0; index -= 1) {
-    const pick = randomInt(index + 1);
-    [players[index], players[pick]] = [players[pick], players[index]];
-  }
-  room.status = 'live';
-  room.currentId = players.shift();
-  room.queue = players;
-  room.deadlineAt = now + LOT_MS;
-  record.turn = { index: 0, passed: [] };
-  selectTurn(record, true);
-}
-
-function requireTurn(room, viewer, action) {
-  if (viewer.role !== 'organizer' && (viewer.role !== 'captain' || action.captainId !== viewer.captainId)) {
-    throw new HttpError(403, 'Apenas capitães podem agir pelo próprio time.');
-  }
-  if (room.status !== 'live') throw new HttpError(409, 'O leilão não está em andamento.');
-  if (action.playerId !== room.currentId) {
-    throw new HttpError(409, 'O jogador em leilão mudou. Confira a rodada atual.');
-  }
-  if (!room.turnCaptainId || action.captainId !== room.turnCaptainId ||
-      action.turnVersion !== room.turnVersion) {
-    throw new HttpError(409, 'A vez mudou. Confira de quem é a vez antes de agir.');
-  }
-}
-
-function placeBid(record, action, now) {
-  const { room, turn } = record;
-  const team = room.teams[turn.index];
-  if (!Number.isInteger(action.amount) || action.amount <= (room.bid?.amount ?? 0)) {
-    throw new HttpError(409, 'O lance precisa ser de pelo menos 1 moeda acima do lance atual.');
-  }
-
-  const limit = maximumBid(team);
-  if (action.amount > limit) {
-    throw new HttpError(409, `O máximo deste time é ${limit} moedas nesta rodada, considerando as vagas restantes.`);
-  }
-  room.bid = { captainId: team.captainId, amount: action.amount };
-  room.deadlineAt = now + LOT_MS;
-  turn.passed = [];
-  selectTurn(record);
-}
-
-function settleRound(room, eligible) {
-  const bid = room.bid;
-  const result = { playerId: room.currentId, captainId: null, amount: 0 };
-
-  if (bid) {
-    const team = room.teams.find(({ captainId }) => captainId === bid.captainId);
-    team.balance -= bid.amount;
-    team.players.push({ playerId: room.currentId, price: bid.amount });
-    result.captainId = team.captainId;
-    result.amount = bid.amount;
-  } else if (eligible.length > 0) {
-    const team = eligible[randomInt(eligible.length)];
-    team.players.push({ playerId: room.currentId, price: 0 });
-    result.captainId = team.captainId;
-    result.assignment = 'random';
-  }
-
-  room.history.push(result);
-}
-
-function closeRound(record, now) {
-  const { room, turn } = record;
-  const eligible = room.bid ? [] : room.teams.filter((team) => openSlots(team) > 0);
-  if (eligible.length > 0 && !record.requeuedPlayerIds?.includes(room.currentId)) {
-    (record.requeuedPlayerIds ??= []).push(room.currentId);
-    room.queue.push(room.currentId);
-  } else {
-    settleRound(room, eligible);
-  }
-
-  room.currentId = room.queue.shift() ?? null;
-  room.bid = null;
-  if (room.currentId) {
-    room.deadlineAt = now + LOT_MS;
-    turn.passed = [];
-    selectTurn(record);
-  } else {
-    room.status = 'complete';
-    room.deadlineAt = null;
-    room.turnCaptainId = null;
-    room.turnVersion += 1;
-    record.turn = null;
-    delete record.requeuedPlayerIds;
-  }
-}
-
 export function synchronizeAuction(store, record, now) {
   const { room } = record;
   const updateBalances = room.status === 'setup' && room.teams.some(({ balance }) => balance !== STARTING_BALANCE);
-  if (room.turnVersion === undefined) {
-    room.turnVersion = 0;
-    room.turnCaptainId = null;
-    const leaderIndex = room.teams.findIndex((team) => team.captainId === room.bid?.captainId);
-    room.turnDirection = leaderIndex === room.teams.length - 1 && leaderIndex > 0 ? -1 : 1;
-    room.deadlineAt = room.status === 'live' ? now + LOT_MS : null;
-    record.turn = null;
-    if (room.status === 'live') {
-      record.turn = { index: Math.max(0, leaderIndex), passed: [] };
-      selectTurn(record, leaderIndex < 0);
-    }
-  } else if (room.status === 'live' && now >= room.deadlineAt) {
-    closeRound(record, now);
-  } else if (!updateBalances) {
-    return;
+  let changed = migrateLegacyDraft(room, now);
+  if (record.turn !== undefined || record.requeuedPlayerIds !== undefined) {
+    delete record.turn;
+    delete record.requeuedPlayerIds;
+    changed = true;
   }
-
+  if (!changed && room.status === 'live' && !room.paused && now >= room.deadlineAt) {
+    expire(room, now);
+    changed = true;
+  }
   if (updateBalances) {
     for (const team of room.teams) team.balance = STARTING_BALANCE;
+    changed = true;
   }
+  if (!changed) return;
   record.revision += 1;
   store.save(record);
 }
 
+const CAPTAIN_ACTIONS = new Set(['nominate', 'bid']);
+
+function requireCaptain(viewer, action) {
+  if (viewer.role === 'organizer') return;
+  if (viewer.role !== 'captain' || action.captainId !== viewer.captainId) {
+    throw new HttpError(403, 'Apenas capitães podem agir pelo próprio time.');
+  }
+}
+
 export function applyAction(store, record, viewer, action, now) {
-  if (action.type === 'bid' || action.type === 'passTurn') requireTurn(record.room, viewer, action);
+  if (CAPTAIN_ACTIONS.has(action.type)) requireCaptain(viewer, action);
   else requireOrganizer(viewer);
   const { room } = record;
 
@@ -571,18 +438,27 @@ export function applyAction(store, record, viewer, action, now) {
       removePlayer(record, action.id);
       break;
     case 'start':
-      startAuction(record, now);
+      requireSetup(room);
+      startDraft(record, now);
+      break;
+    case 'setPace':
+      setPace(room, action.pace);
+      break;
+    case 'nominate':
+      nominate(room, action, now);
       break;
     case 'bid':
-      placeBid(record, action, now);
+      bid(room, action, now);
       break;
-    case 'passTurn':
-      record.turn.passed.push(action.captainId);
-      selectTurn(record);
+    case 'pauseAuction':
+      pause(room, now);
       break;
-    case 'award':
-    case 'pass':
-      throw new HttpError(409, 'O lote termina automaticamente quando o cronômetro zera.');
+    case 'resumeAuction':
+      resume(room, now);
+      break;
+    case 'extendClock':
+      extend(room, now);
+      break;
     case 'rename':
       room.name = roomName(action.name);
       break;

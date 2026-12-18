@@ -169,8 +169,10 @@ export function useAuctionSound({ room, clockOffset = 0, active = true }) {
     }
     if (status === 'complete' && previous.status === 'live') {
       emit('complete', delay);
-    } else if (status === 'live' && (currentId !== previous.currentId || (room.currentWasRequeued && !previous.currentWasRequeued))) {
-      emit(previous.status === 'setup' ? 'start' : 'lot', delay);
+    } else if (status === 'live' && previous.status === 'setup') {
+      emit('start', delay);
+    } else if (status === 'live' && currentId && currentId !== previous.currentId) {
+      emit('lot', delay);
     } else if (status === 'live' && previous.status === 'live' && room.bid?.amount > (previous.bid?.amount ?? 0)) {
       emit('bid');
     }

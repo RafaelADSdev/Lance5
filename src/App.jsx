@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, ChevronDown, CircleAlert, Clock3, Coins, Copy, Crown, DoorOpen, FlaskConical, Gavel, Link2, LoaderCircle,
-  LogOut, Pencil, Plus, Radio, Shield, Shuffle, Trophy, UserRound, Users, X,
+  ArrowLeft, ArrowRight, ChevronDown, CircleAlert, Clock3, Coins, Copy, Crown, DoorOpen, FlaskConical, Gavel, Hand, Link2, LoaderCircle,
+  LogOut, Pencil, Plus, Radio, Shield, Trophy, UserRound, Users, X,
 } from 'lucide-react';
-import { STARTING_BALANCE } from '../server/auction-rules.mjs';
+import { STARTING_BALANCE, paceOf } from '../server/auction-rules.mjs';
 import { Auction } from './Auction.jsx';
 import { AuthProvider, AuthScreen, useAuth } from './Auth.jsx';
 import { BrandIdentity } from './BrandIdentity.jsx';
@@ -14,7 +14,7 @@ import { TournamentView } from './Tournament.jsx';
 import { listJoinedRooms, roomHeaders, roomInviteUrl, roomUrl, useRoom } from './room.js';
 
 const tabs = [
-  { id: 'auction', label: 'Sala de leilão', icon: Gavel, description: 'Monte os times da resenha, um lance de cada vez.' },
+  { id: 'auction', label: 'Sala de leilão', icon: Gavel, description: 'Capitães indicam, todo mundo disputa: monte os times no lance.' },
   { id: 'players', label: 'Jogadores', icon: Users, description: 'Cadastre a galera, indique as rotas e escolha os capitães.' },
   { id: 'teams', label: 'Times', icon: Shield, description: 'Veja as escalações e o saldo de cada capitão.' },
   { id: 'tournament', label: 'Jogos', icon: Trophy, description: 'Sorteie os confrontos: todos contra todos, e os 2 primeiros vão para a final.' },
@@ -151,14 +151,15 @@ function Invites({ room, invites, onClose }) {
   );
 }
 
-function Rules({ teams }) {
-  const [team] = teams;
+function Rules({ room }) {
+  const [team] = room.teams;
   const startingBalance = team
     ? team.players.reduce((total, { price }) => total + (price ?? 0), team.balance)
     : STARTING_BALANCE;
+  const pace = paceOf(room);
   return <div className="rules-strip" aria-label="Regras do leilão">
-    <div><Shuffle size={19} /><span><strong>Ordem sorteada</strong><small>Um jogador por vez</small></span></div>
-    <div><Clock3 size={19} /><span><strong>10 segundos</strong><small>Reinicia a cada lance</small></span></div>
+    <div><Hand size={19} /><span><strong>Capitães indicam</strong><small>Em rodízio, abrindo com 1 moeda</small></span></div>
+    <div><Clock3 size={19} /><span><strong>{pace.lotMs / 1000}s por lote</strong><small>Cada lance garante {pace.resetMs / 1000}s</small></span></div>
     <div><Coins size={19} /><span><strong>{startingBalance} moedas</strong><small>Por capitão</small></span></div>
     <div><Users size={19} /><span><strong>5 por time</strong><small>Capitão + 4 jogadores</small></span></div>
   </div>;
@@ -311,7 +312,7 @@ function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot
           {room.demo && <div className="connection-note demo-note"><FlaskConical size={17} /> Esta é uma sala de demonstração com jogadores fictícios.</div>}
           {accessNote && <div className="connection-note" role="status"><CircleAlert size={17} /> {accessNote}</div>}
           {connectionError && <div className="connection-note" role="status"><CircleAlert size={17} /> Conexão interrompida. Tentando reconectar.</div>}
-          {tab === 'auction' && <><Auction room={room} clockOffset={snapshot.clockOffset} viewer={viewer} token={token} sessionToken={sessionToken} onAdd={auctionPlayers} onRegister={() => edit(null)} onInvite={() => setModal('invite')} onTeams={() => navigate('teams')} onAction={action} busy={busy} /><Rules teams={room.teams} /></>}
+          {tab === 'auction' && <><Auction room={room} clockOffset={snapshot.clockOffset} viewer={viewer} token={token} sessionToken={sessionToken} onAdd={auctionPlayers} onRegister={() => edit(null)} onInvite={() => setModal('invite')} onTeams={() => navigate('teams')} onAction={action} busy={busy} /><Rules room={room} /></>}
           {tab === 'players' && <PlayersView room={room} viewer={viewer} token={token} sessionToken={sessionToken} busy={busy} onEdit={edit}
             onSetCaptain={({ id, nick, riotId, lane, fill, captain }) => action({
               type: 'upsertPlayer', player: { id, nick, riotId, lane, fill, captain: !captain },
