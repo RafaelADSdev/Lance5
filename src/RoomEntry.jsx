@@ -91,11 +91,11 @@ export function RoomEntry({ renderRoom, renderLegacy }) {
   useEffect(() => {
     if (!portalHome) return;
     const controller = new AbortController();
-    setDirectory({ rooms: null, error: '' });
+    setDirectory((previous) => ({ rooms: previous.rooms, error: '', loading: true }));
     request('/api/open-rooms', { signal: controller.signal }).then(({ data }) => {
-      if (!controller.signal.aborted) setDirectory({ rooms: data.rooms, error: '' });
+      if (!controller.signal.aborted) setDirectory({ rooms: data.rooms, error: '', loading: false });
     }).catch(() => {
-      if (!controller.signal.aborted) setDirectory({ rooms: null, error: 'Não foi possível listar as salas abertas.' });
+      if (!controller.signal.aborted) setDirectory({ rooms: null, error: 'Não foi possível listar as salas abertas.', loading: false });
     });
     return () => controller.abort();
   }, [portalHome, directoryRequest]);
@@ -167,7 +167,7 @@ export function RoomEntry({ renderRoom, renderLegacy }) {
     .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))
     .map(({ id, name, role }) => ({ id, name, role }));
   return <RoomPortal key={route.id ? route.id + (quickInvite ? ':convite' : '') : tab} roomId={route.id} quickInvite={quickInvite} rooms={recentRooms}
-    roomAccess={resolved?.mode ? resolved : undefined} openRooms={directory.rooms} openRoomsError={directory.error}
+    roomAccess={resolved?.mode ? resolved : undefined} openRooms={directory.rooms} openRoomsError={directory.error} openRoomsLoading={Boolean(directory.loading)}
     onRefreshOpenRooms={() => refreshDirectory((count) => count + 1)} initialTab={tab} onCreate={create} onJoin={join}
     onOpen={open} onHome={home} onLegacy={() => navigate('/salas-antigas')} error={quickInvite ? undefined : resolved?.error} />;
 }

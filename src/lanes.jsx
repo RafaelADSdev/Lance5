@@ -47,3 +47,20 @@ export function LaneSelect({ value, onChange, disabled, placeholder = 'Selecione
     </span>
   );
 }
+
+export function LanePicker({ value, onChange, disabled, name = 'lane', label = 'Lane principal' }) {
+  return (
+    <fieldset className="lane-picker" disabled={disabled}>
+      <legend>{label}</legend>
+      <div className="lane-picker__options">
+        {Object.entries(lanes).map(([lane, title]) => (
+          <label key={lane} className="lane-picker__option">
+            <input type="radio" name={name} value={lane} checked={value === lane} onChange={() => onChange(lane)} required />
+            <LaneIcon lane={lane} />
+            <span>{title}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}

@@ -24,3 +24,18 @@ img.lane-icon {
 }
 
 .lane-select > .lane-icon + select { padding-inline-start: 34px; }
+
+.lane-picker { display: grid; gap: 6px; min-inline-size: 0; margin: 0; border: 0; padding: 0; }
+.lane-picker legend { margin-bottom: 4px; padding: 0; color: var(--text); font-size: .79rem; font-weight: 800; }
+.lane-picker__options { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.lane-picker__option { position: relative; display: grid; justify-items: center; align-content: center; gap: 5px; min-width: 0; min-height: 62px; border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 7px 2px 6px; background: var(--surface-deep); color: var(--muted); font-size: .68rem; font-weight: 800; cursor: pointer; transition: border-color .16s ease, background-color .16s ease, color .16s ease; }
+.lane-picker__option > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.lane-picker__option .lane-icon { font-size: 24px; filter: grayscale(.85); opacity: .75; transition: filter .16s ease, opacity .16s ease; }
+.lane-picker__option > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lane-picker__option:hover { border-color: var(--accent); color: var(--text); }
+.lane-picker__option:hover .lane-icon { filter: none; opacity: 1; }
+.lane-picker__option:has(input:checked) { border-color: var(--accent); background: var(--accent-surface); color: var(--accent-bright); box-shadow: inset 0 -3px 0 var(--accent); }
+.lane-picker__option:has(input:checked) .lane-icon { filter: none; opacity: 1; }
+.lane-picker__option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lane-picker:disabled .lane-picker__option { cursor: not-allowed; opacity: .7; }
+@media (max-width: 360px) { .lane-picker__options { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
