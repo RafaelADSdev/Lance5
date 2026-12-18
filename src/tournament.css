@@ -31,6 +31,7 @@
 .tournament-team { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .tournament-team--end { flex-direction: row-reverse; text-align: end; }
 .tournament-team__logo, .tournament-team__mark { flex: 0 0 34px; width: 34px; height: 34px; border-radius: var(--radius); }
+.tournament-team .roster-avatar.tournament-team__logo { border-radius: 6px; }
 .tournament-team__mark { display: grid; place-items: center; background: var(--accent-surface); color: var(--accent-bright); font: 800 1.2rem/1 var(--display); text-transform: uppercase; }
 .tournament-team__text { display: grid; min-width: 0; }
 .tournament-team__text strong { overflow: hidden; font: 800 1.05rem/1.1 var(--display); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }

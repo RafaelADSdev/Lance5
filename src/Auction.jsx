@@ -171,10 +171,12 @@ function Welcome({ room, viewer, onAdd, onRegister, onInvite, onTeams, onAction,
   }
 
   const paid = room.history.filter((entry) => entry.captainId);
+  const top = paid.reduce((best, entry) => (!best || entry.amount > best.amount ? entry : best), null);
+  const topNick = top && room.players.find(({ id }) => id === top.playerId)?.nick;
   const figures = complete ? [
     { label: 'Jogadores comprados', value: paid.length },
     { label: 'Moedas gastas', value: paid.reduce((total, entry) => total + entry.amount, 0) },
-    { label: 'Maior compra', value: paid.reduce((top, entry) => Math.max(top, entry.amount), 0) },
+    { label: topNick ? 'Maior compra · ' + topNick : 'Maior compra', value: top?.amount ?? 0 },
   ] : [
     { label: 'Jogadores', value: room.players.length },
     { label: 'Capitães', value: room.teams.length },
@@ -198,53 +200,51 @@ function Welcome({ room, viewer, onAdd, onRegister, onInvite, onTeams, onAction,
   );
 }
 
-function BidPanel({ room, team, organizer, actingId, setActingId, busy, onBid, find, remaining }) {
+function bidState(room, team) {
+  const minimum = (room.bid?.amount ?? 0) + 1;
+  const ceiling = maximumBid(team);
+  if (openSlots(team) === 0) return { blocker: 'Time completo', ceiling, minimum };
+  if (room.bid?.captainId === team.captainId) return { blocker: 'Maior lance', leading: true, ceiling, minimum };
+  if (ceiling < minimum) return { blocker: `Saldo não cobre (máx. ${Math.max(0, ceiling)})`, ceiling, minimum };
+  return { blocker: '', ceiling, minimum };
+}
+
+// Captains bid for their own team.
+function BidPanel({ room, team, busy, onBid, remaining }) {
   const [custom, setCustom] = useState('');
   const current = room.bid?.amount ?? 0;
-  const minimum = current + 1;
-  const ceiling = maximumBid(team);
-  const leading = team && room.bid?.captainId === team.captainId;
-  let blocker = '';
-  if (!team) blocker = organizer ? 'Escolha por qual time dar o lance.' : '';
-  else if (openSlots(team) === 0) blocker = 'Este time já está completo.';
-  else if (leading) blocker = 'Este time tem o maior lance. Se ninguém cobrir, leva o jogador.';
-  else if (ceiling < minimum) blocker = `O saldo não cobre: o máximo deste time é ${coins(Math.max(0, ceiling))}.`;
+  const { blocker, leading, ceiling, minimum } = bidState(room, team);
+  const message = leading ? 'Seu time tem o maior lance. Se ninguém cobrir, leva o jogador.'
+    : blocker === 'Time completo' ? 'Seu time já está completo.'
+      : blocker ? `O saldo não cobre este lance: seu máximo é ${coins(Math.max(0, ceiling))}.`
+        : room.bid ? 'Cubra o lance para levar o jogador' : 'Abra o lance a partir de 1 moeda';
   const disabled = Boolean(blocker) || busy || remaining <= 0 || room.paused;
   const customValue = Number.parseInt(custom, 10);
   const customValid = Number.isInteger(customValue) && customValue >= minimum && customValue <= ceiling;
 
   return (
-    <div className="auction-bids">
+    <div className={'auction-bids' + (leading ? ' is-leading' : '')}>
       <div className="auction-bids__heading">
-        {organizer ? (
-          <label className="auction-bids__team">
-            Lance por
-            <select value={actingId ?? ''} onChange={(event) => setActingId(event.target.value || null)}>
-              <option value="">Escolha um time</option>
-              {room.teams.map((entry) => <option key={entry.captainId} value={entry.captainId}>{teamName(entry, find(entry.captainId))}</option>)}
-            </select>
-          </label>
-        ) : <p aria-live="polite">{blocker || (room.bid ? 'Cubra o lance para levar o jogador' : 'Abra o lance a partir de 1 moeda')}</p>}
-        {team && <span><Coins size={15} aria-hidden="true" /> Saldo {team.balance} · máx. {Math.max(0, ceiling)}</span>}
+        <p aria-live="polite">{message}</p>
+        <span><Coins size={15} aria-hidden="true" /> Saldo {team.balance} · máx. {Math.max(0, ceiling)}</span>
       </div>
-      {organizer && blocker && <p className="auction-bids__note">{blocker}</p>}
       <div className="auction-bids__actions">
         <div className="auction-bids__quick" role="group" aria-label="Lances rápidos">
           {bidIncrements.map((step) => {
             const next = current + step;
             return (
-              <button key={step} className="auction-bids__option" type="button" onClick={() => onBid(next)}
+              <button key={step} className="auction-bids__option" type="button" onClick={() => onBid(team, next)}
                 disabled={disabled || next > ceiling} aria-label={'+' + step + ': ofertar ' + coins(next)}>
                 <strong>+{step}</strong><small>{coins(next)}</small>
               </button>
             );
           })}
           <button className="auction-bids__option auction-bids__option--max" type="button"
-            disabled={disabled} onClick={() => onBid(ceiling)} aria-label={'Máximo: ofertar ' + coins(Math.max(0, ceiling))}>
+            disabled={disabled} onClick={() => onBid(team, ceiling)} aria-label={'Máximo: ofertar ' + coins(Math.max(0, ceiling))}>
             <strong>Máx.</strong><small>{coins(Math.max(0, ceiling))}</small>
           </button>
         </div>
-        <form className="auction-bids__custom" onSubmit={(event) => { event.preventDefault(); if (customValid) { onBid(customValue); setCustom(''); } }}>
+        <form className="auction-bids__custom" onSubmit={(event) => { event.preventDefault(); if (customValid) { onBid(team, customValue); setCustom(''); } }}>
           <input type="number" inputMode="numeric" min={minimum} max={Math.max(minimum, ceiling)} placeholder={String(minimum)} value={custom}
             disabled={disabled} onChange={(event) => setCustom(event.target.value)} aria-label="Valor do lance" />
           <button className="button secondary" type="submit" disabled={disabled || !customValid}><Gavel size={16} aria-hidden="true" /> Ofertar</button>
@@ -254,7 +254,46 @@ function BidPanel({ room, team, organizer, actingId, setActingId, busy, onBid, f
   );
 }
 
-function LotStage({ room, clock, player, find, viewer, actingId, setActingId, busy, onAction, onProfile }) {
+// The organizer can bid for any team in one click, e.g. for a captain on voice chat.
+function OrganizerBids({ room, find, ownId, busy, onBid, remaining }) {
+  const current = room.bid?.amount ?? 0;
+  const teams = [...room.teams].sort((a, b) => Number(b.captainId === ownId) - Number(a.captainId === ownId));
+  const closed = busy || remaining <= 0 || room.paused;
+  return (
+    <div className="auction-bids auction-bids--organizer">
+      <div className="auction-bids__heading">
+        <p>Dar lance por um time</p>
+        <span>{room.bid ? `Próximo lance: ${coins(current + 1)} ou mais` : 'Abre com 1 moeda'}</span>
+      </div>
+      <ul className="auction-org">
+        {teams.map((team) => {
+          const captain = find(team.captainId);
+          const { blocker, leading, ceiling } = bidState(room, team);
+          const off = closed || Boolean(blocker);
+          return (
+            <li key={team.captainId} className={(leading ? 'is-leading' : '') + (blocker && !leading ? ' is-blocked' : '')}>
+              <TeamLogo team={team} className="auction-org__logo" fallback={<Avatar player={captain} className="auction-org__logo" />} />
+              <span className="auction-org__name">
+                <strong>{teamName(team, captain)}{team.captainId === ownId && <em> · seu time</em>}</strong>
+                <small>{blocker || `Saldo ${team.balance} · máx. ${ceiling}`}</small>
+              </span>
+              <span className="auction-org__buttons" role="group" aria-label={'Lances por ' + teamName(team, captain)}>
+                {[1, 2, 5].map((step) => (
+                  <button key={step} type="button" disabled={off || current + step > ceiling} onClick={() => onBid(team, current + step)}
+                    aria-label={`+${step}: ${teamName(team, captain)} oferta ${coins(current + step)}`}>+{step}</button>
+                ))}
+                <button type="button" className="auction-org__max" disabled={off} onClick={() => onBid(team, ceiling)}
+                  aria-label={`Máximo: ${teamName(team, captain)} oferta ${coins(Math.max(0, ceiling))}`}>Máx. {Math.max(0, ceiling)}</button>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function LotStage({ room, clock, player, find, viewer, actingId, busy, onAction, onProfile }) {
   const organizer = viewer.role === 'organizer';
   const team = room.teams.find(({ captainId }) => captainId === actingId);
   const leadingTeam = room.teams.find(({ captainId }) => captainId === room.bid?.captainId);
@@ -264,9 +303,9 @@ function LotStage({ room, clock, player, find, viewer, actingId, setActingId, bu
     : 'Sem lance: vai por 1 moeda para um dos times com mais saldo';
   const canBid = organizer || Boolean(team);
 
-  function bid(amount) {
-    if (!team || busy || clock.remaining <= 0) return;
-    void onAction({ type: 'bid', captainId: team.captainId, playerId: player.id, amount });
+  function bid(bidder, amount) {
+    if (!bidder || busy || clock.remaining <= 0) return;
+    void onAction({ type: 'bid', captainId: bidder.captainId, playerId: player.id, amount });
   }
 
   return (
@@ -294,9 +333,10 @@ function LotStage({ room, clock, player, find, viewer, actingId, setActingId, bu
           <Clock clock={clock} />
         </div>
       </div>
-      {canBid ? (
-        <BidPanel room={room} team={team} organizer={organizer} actingId={actingId} setActingId={setActingId}
-          busy={busy} onBid={bid} find={find} remaining={clock.remaining} />
+      {organizer ? (
+        <OrganizerBids room={room} find={find} ownId={actingId} busy={busy} onBid={bid} remaining={clock.remaining} />
+      ) : canBid ? (
+        <BidPanel room={room} team={team} busy={busy} onBid={bid} remaining={clock.remaining} />
       ) : (
         <p className="auction-stage__waiting" aria-live="polite">
           {clock.remaining <= 0 ? 'Encerrando o lote…' : leadingTeam ? `${teamName(leadingTeam, find(leadingTeam.captainId))} lidera. Quem der mais leva quando o tempo acabar.` : 'Ninguém deu lance ainda. ' + fallbackLabel + '.'}
@@ -342,9 +382,7 @@ function TeamStrip({ room, find, actingId }) {
 
 function LiveStage({ room, clockOffset, find, viewer, onAction, onProfile, busy, sound }) {
   const clock = useClock(room, clockOffset);
-  const own = ownCaptainId(room, viewer);
-  const [picked, setPicked] = useState(own);
-  const actingId = viewer.role === 'organizer' ? picked : own;
+  const actingId = ownCaptainId(room, viewer);
   const player = find(room.currentId);
   return (
     <section className={'auction-stage' + (room.paused ? ' is-paused' : '')} aria-labelledby="lot-heading">
@@ -352,7 +390,7 @@ function LiveStage({ room, clockOffset, find, viewer, onAction, onProfile, busy,
       {room.paused && <p className="auction-paused" role="status"><Pause size={16} aria-hidden="true" /> Leilão pausado pelo organizador.</p>}
       {player ? (
         <LotStage key={player.id} room={room} clock={clock} player={player} find={find} viewer={viewer} actingId={actingId}
-          setActingId={setPicked} busy={busy} onAction={onAction} onProfile={onProfile} />
+          busy={busy} onAction={onAction} onProfile={onProfile} />
       ) : <p className="auction-stage__waiting" aria-live="polite">Sorteando o próximo jogador…</p>}
       <TeamStrip room={room} find={find} actingId={actingId} />
     </section>
@@ -429,8 +467,8 @@ function Results({ room, find }) {
       {room.history.length ? (
         <ul className="results-list auction-ledger__list">
           {[...room.history].reverse().map((entry, index) => {
-            const detail = entry.assignment === 'lastTeam' ? 'Último time com vaga'
-              : entry.assignment === 'noBid' ? 'Sem lance, foi para o time com mais saldo' : '';
+            const detail = entry.assignment === 'lastTeam' ? 'último time com vaga'
+              : entry.assignment === 'noBid' ? 'sem lance' : '';
             return (
               <li key={entry.playerId}>
                 <span className="auction-ledger__index" aria-hidden="true">{numberLabel(room.history.length - index)}</span>

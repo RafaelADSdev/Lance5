@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react';
 import { Check, Crown, Medal, RotateCcw, Shuffle, Swords, Trophy, X } from 'lucide-react';
 import { standings } from '../server/tournament-standings.mjs';
+import { Avatar } from './Roster.jsx';
 import { TeamLogo, teamName } from './TeamIdentity.jsx';
 import './tournament.css';
 
 function TeamBadge({ team, captain, align = 'start' }) {
-  const fallback = <span className="tournament-team__mark" aria-hidden="true">{(team?.name || captain?.nick || '?').slice(0, 1)}</span>;
+  const fallback = captain?.photo
+    ? <Avatar player={captain} className="tournament-team__logo" />
+    : <span className="tournament-team__mark" aria-hidden="true">{(team?.name || captain?.nick || '?').slice(0, 1)}</span>;
   return (
     <span className={'tournament-team tournament-team--' + align}>
       <TeamLogo team={team} fallback={fallback} className="tournament-team__logo" />

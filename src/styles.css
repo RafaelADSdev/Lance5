@@ -14,7 +14,7 @@
   --accent-ink: #fff;
   --accent-border: #a4bcee;
   --accent-surface: #e9f0ff;
-  --signal: #6844b3;
+  --signal: #2f56b0;
   --danger: #9d303b;
   --arena: #0b1d40;
   --arena-raised: #142e59;
@@ -43,6 +43,16 @@
 body { margin: 0; }
 #root { display: flex; flex-direction: column; min-height: 100dvh; }
 ::selection { color: var(--accent-ink); background: var(--accent-bright); }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+html { scroll-behavior: smooth; }
+/* Shared press feedback: every clickable control settles 1px when pressed. */
+:where(button, .button, a.button) { transition: background-color 140ms, border-color 140ms, color 140ms, transform 90ms, box-shadow 140ms; }
+:where(button, .button):active:not(:disabled) { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  :where(button, .button):active:not(:disabled) { transform: none; }
+}
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; color: inherit; }
 button:disabled { cursor: not-allowed; }

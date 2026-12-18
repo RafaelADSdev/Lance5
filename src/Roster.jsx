@@ -203,12 +203,17 @@ export function ProfileDialog({ roomId, player, token, sessionToken, canRefresh,
 export function PlayersView({ room, viewer, token, sessionToken, busy, onEdit, onSetCaptain, onRemove }) {
   const canEdit = viewer?.role === 'organizer' && room.status === 'setup';
   const [lane, setLane] = useState('');
+  const [query, setQuery] = useState('');
   const [removeId, setRemoveId] = useState(null);
   const [profileId, setProfileId] = useState(null);
   const selectedForRemoval = room.players.find((player) => player.id === removeId);
   const selectedProfile = room.players.find((player) => player.id === profileId);
   const playerCount = room.players.length;
-  const visiblePlayers = lane ? room.players.filter((player) => player.lane === lane) : room.players;
+  const text = query.trim().toLocaleLowerCase('pt-BR');
+  // Captains first, then everyone else in registration order.
+  const visiblePlayers = room.players
+    .filter((player) => (!lane || player.lane === lane) && (!text || player.nick.toLocaleLowerCase('pt-BR').includes(text) || player.riotId?.toLocaleLowerCase('pt-BR').includes(text)))
+    .sort((a, b) => Number(b.captain) - Number(a.captain));
   const captainCount = room.players.filter((player) => player.captain).length;
 
   return (
@@ -220,7 +225,7 @@ export function PlayersView({ room, viewer, token, sessionToken, busy, onEdit, o
         </div>
         {canEdit && (
           <button type="button" className="roster-button roster-button--primary" onClick={() => onEdit(null)}>
-            <UserPlus size={17} aria-hidden="true" /> Cadastrar jogador
+            <UserPlus size={17} aria-hidden="true" /> Cadastrar<span className="roster-button__extra"> jogador</span>
           </button>
         )}
       </div>
@@ -232,6 +237,12 @@ export function PlayersView({ room, viewer, token, sessionToken, busy, onEdit, o
               <LaneIcon lane={id} /> {label} <span>{room.players.filter((player) => player.lane === id).length}</span>
             </button>
           ))}
+          {playerCount > 8 && (
+            <label className="roster-search">
+              <Search size={15} aria-hidden="true" />
+              <input type="search" placeholder="Buscar nick ou Riot ID" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar jogador" />
+            </label>
+          )}
         </div>
       )}
       <div className="roster-panel roster-player-list">

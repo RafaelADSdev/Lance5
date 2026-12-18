@@ -124,6 +124,12 @@
 .room-portal__footer button { border: 0; border-radius: var(--radius); padding: 6px 0; background: transparent; color: var(--accent-bright); font-size: inherit; font-weight: 800; }
 .room-portal__footer button:hover:not(:disabled) { text-decoration: underline; }
 
+/* Desktop: the hero fills the height of the form column instead of leaving a gap below it. */
+@media (min-width: 1001px) {
+  .room-portal__main { align-items: stretch; }
+  .room-portal__hero { display: flex; flex-direction: column; }
+  .room-portal__billboard { flex: 1; }
+}
 @media (max-width: 1000px) {
   .room-portal__main { grid-template-columns: minmax(0, 1fr) minmax(315px, 370px); }
   .room-portal__rules li { column-gap: 5px; }

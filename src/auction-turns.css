@@ -442,7 +442,7 @@
 .auction-ledger__entry > strong { color: var(--text); font-size: .74rem; line-height: 1.16; overflow-wrap: anywhere; }
 .auction-ledger__entry > span { color: var(--muted); font-size: .68rem; line-height: 1.17; overflow-wrap: anywhere; }
 .auction-ledger__badge { display: inline-flex; align-items: center; gap: 3px; padding: 3px 4px; border: 1px solid var(--accent-border); border-radius: 3px; background: var(--accent-surface); color: var(--accent-bright); font-size: .66rem; font-weight: 850; white-space: nowrap; }
-.auction-ledger__badge--draw { border-color: #cabbe8; background: #f1eafa; color: var(--signal); }
+.auction-ledger__badge--draw { border-color: var(--border); background: var(--surface-deep); color: var(--muted); }
 
 @media (max-width: 950px) {
   .auction-floor { grid-template-columns: minmax(0, 1fr); gap: 12px; }
