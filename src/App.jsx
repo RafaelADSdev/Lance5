@@ -317,7 +317,8 @@ function DraftApp({ auth, entry, onRooms, onReturnFromDemo, onRejoin, onSnapshot
               type: 'upsertPlayer', player: { id, nick, riotId, lane, fill, captain: !captain },
             })}
             onRemove={(id) => act({ type: 'removePlayer', id })} />}
-          {tab === 'teams' && <TeamsView room={room} viewer={viewer} onSave={(team) => act({ type: 'upsertTeam', team })} />}
+          {tab === 'teams' && <TeamsView room={room} viewer={viewer} onSave={(team) => act({ type: 'upsertTeam', team })}
+            onSwap={(playerIds) => action({ type: 'swapPlayers', playerIds })} />}
           {tab === 'tournament' && <TournamentView room={room} viewer={viewer} busy={busy} onAction={action} />}
         </> : user && !inRoom ? (
           <RoomLobby sessionToken={sessionToken} switching={switching} onCreate={() => onPortal('create')} onEnter={joinRoom} />

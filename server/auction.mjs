@@ -370,6 +370,31 @@ function removePlayer(record, playerId) {
   prepareTeams(record);
 }
 
+// After the draft, the organizer may trade two players between teams. Each player keeps the
+// price paid for them, and the balances absorb the difference so coins are never created.
+function swapPlayers(room, input) {
+  if (room.status !== 'complete') {
+    throw new HttpError(409, 'As trocas ficam disponíveis depois que o leilão termina.');
+  }
+  const ids = Array.isArray(input) ? input : [];
+  const picks = ids.map((playerId) => {
+    const team = room.teams.find(({ players }) => players.some((pick) => pick.playerId === playerId));
+    return team && { team, index: team.players.findIndex((pick) => pick.playerId === playerId) };
+  });
+  if (ids.length !== 2 || picks.some((pick) => !pick)) {
+    throw new HttpError(404, 'Escolha dois jogadores comprados no leilão.');
+  }
+  const [first, second] = picks;
+  if (first.team === second.team) throw new HttpError(409, 'Escolha jogadores de times diferentes.');
+  const firstPick = first.team.players[first.index];
+  const secondPick = second.team.players[second.index];
+  first.team.players[first.index] = secondPick;
+  second.team.players[second.index] = firstPick;
+  const difference = (firstPick.price ?? 0) - (secondPick.price ?? 0);
+  first.team.balance += difference;
+  second.team.balance -= difference;
+}
+
 function openSlots(team) {
   return TEAM_SIZE - 1 - team.players.length;
 }
@@ -560,6 +585,9 @@ export function applyAction(store, record, viewer, action, now) {
       throw new HttpError(409, 'O lote termina automaticamente quando o cronômetro zera.');
     case 'rename':
       room.name = roomName(action.name);
+      break;
+    case 'swapPlayers':
+      swapPlayers(room, action.playerIds);
       break;
     case 'drawTournament':
       drawTournament(room, now);

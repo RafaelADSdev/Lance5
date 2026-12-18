@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  Activity, Check, CircleAlert, Coins, Crown, ExternalLink,
+  Activity, ArrowLeftRight, Check, CircleAlert, Coins, Crown, ExternalLink,
   ImagePlus, LoaderCircle, Pencil, Plus, RefreshCw, Search, Swords,
   Trash2, UserPlus, Users, X,
 } from 'lucide-react';
@@ -298,7 +298,7 @@ export function PlayersView({ room, viewer, token, sessionToken, busy, onEdit, o
   );
 }
 
-function TeamCard({ team, playerById, onEdit }) {
+function TeamCard({ team, playerById, onEdit, swap }) {
   const captain = playerById.get(team.captainId);
   if (!captain) return null;
 
@@ -335,7 +335,7 @@ function TeamCard({ team, playerById, onEdit }) {
       </div>
       <ul className="roster-team__members">
         {members.map(({ player, price }) => (
-          <li key={player.id}>
+          <li key={player.id} className={swap?.selected?.playerId === player.id ? 'is-swap-selected' : undefined}>
             <div className="roster-person">
               <Avatar player={player} />
               <div className="roster-person__name">
@@ -345,6 +345,7 @@ function TeamCard({ team, playerById, onEdit }) {
             </div>
             <LaneBadge lane={player.lane} fill={player.fill} />
             {price !== undefined && <span className="roster-team__price"><Coins size={14} aria-hidden="true" /><span aria-label={`${price} moedas`}>{price}</span></span>}
+            {swap && <SwapButton swap={swap} player={player} team={team} captain={player.id === captain.id} />}
           </li>
         ))}
         {Array.from({ length: vacancies }, (_, index) => (
@@ -367,8 +368,36 @@ function TeamCard({ team, playerById, onEdit }) {
   );
 }
 
-export function TeamsView({ room, viewer, onSave }) {
+function SwapButton({ swap, player, team, captain }) {
+  const { selected, busy, onPick } = swap;
+  if (captain) return <span className="roster-team__swap-spacer" aria-hidden="true" />;
+  if (selected?.playerId === player.id) {
+    return <button className="roster-icon-button roster-icon-button--captain" type="button" disabled={busy} title="Cancelar troca"
+      aria-label={`Cancelar troca de ${player.nick}`} onClick={() => onPick(null)}><X size={15} aria-hidden="true" /></button>;
+  }
+  if (selected && selected.captainId === team.captainId) return <span className="roster-team__swap-spacer" aria-hidden="true" />;
+  const label = selected ? `Trocar ${selected.nick} por ${player.nick}` : `Trocar ${player.nick} de time`;
+  return <button className={'roster-icon-button' + (selected ? ' roster-icon-button--swap-target' : '')} type="button" disabled={busy}
+    title={selected ? `Trocar por ${selected.nick}` : 'Trocar de time'} aria-label={label}
+    onClick={() => onPick({ playerId: player.id, captainId: team.captainId, nick: player.nick })}><ArrowLeftRight size={15} aria-hidden="true" /></button>;
+}
+
+export function TeamsView({ room, viewer, onSave, onSwap }) {
   const [editor, setEditor] = useState(null);
+  const [swapFrom, setSwapFrom] = useState(null);
+  const [swapping, setSwapping] = useState(false);
+  const canSwap = viewer?.role === 'organizer' && Boolean(onSwap) && room.status === 'complete';
+
+  async function pickSwap(choice) {
+    if (!choice || !swapFrom) { setSwapFrom(choice); return; }
+    setSwapping(true);
+    try {
+      if (await onSwap([swapFrom.playerId, choice.playerId])) setSwapFrom(null);
+    } finally {
+      setSwapping(false);
+    }
+  }
+  const swap = canSwap ? { selected: swapFrom, busy: swapping, onPick: (choice) => void pickSwap(choice) } : undefined;
   const [saving, setSaving] = useState(false);
   const playerById = new Map(room.players.map((player) => [player.id, player]));
   const captains = new Set(room.teams.map((team) => team.captainId));
@@ -397,6 +426,7 @@ export function TeamsView({ room, viewer, onSave }) {
               <span className="roster-panel__count"><Users size={17} aria-hidden="true" /><b>{openSlots}</b> {openSlots === 1 ? 'vaga livre' : 'vagas livres'}</span>
             </div>
             {canCreate && !eligible.length && room.teams.length > 0 && <p>Cadastre um jogador sem time para criar outro.</p>}
+            {canSwap && <p role="status">{swapFrom ? `Escolha o jogador de outro time que vai trocar de lugar com ${swapFrom.nick}.` : 'Para trocar jogadores entre times, toque no ícone de troca ao lado de um jogador.'}</p>}
           </div>
           {canCreate && (
             <button className="roster-button roster-button--primary" type="button" disabled={!eligible.length} onClick={() => setEditor({ team: null })}>
@@ -407,7 +437,7 @@ export function TeamsView({ room, viewer, onSave }) {
       )}
       {room.teams.length ? (
         <section className="roster-teams" aria-label="Composição dos times">
-          {room.teams.map((team) => <TeamCard key={team.captainId} team={team} playerById={playerById} onEdit={canEdit ? (current) => setEditor({ team: current }) : undefined} />)}
+          {room.teams.map((team) => <TeamCard key={team.captainId} team={team} playerById={playerById} swap={swap} onEdit={canEdit ? (current) => setEditor({ team: current }) : undefined} />)}
         </section>
       ) : (
         <div className="roster-panel"><RosterEmpty icon={Swords} title="Nenhum time formado" description={canCreate && !eligible.length ? 'Cadastre um jogador para criar o primeiro time.' : 'Os times aparecem assim que os capitães forem definidos.'} /></div>

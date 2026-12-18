@@ -337,6 +337,11 @@
 .roster-team__balance svg { width: 15px; }
 .roster-team__price { min-width: 32px; justify-content: flex-end; font-size: 0.8rem; font-weight: 750; }
 .roster-team__members { display: grid; margin: 0; padding: 0; list-style: none; }
+.roster-team__members > li:has(.roster-team__swap-spacer, .roster-icon-button) { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+.roster-team__members > li:first-child:has(.roster-team__swap-spacer) { grid-template-columns: minmax(0, 1fr) auto auto; }
+.roster-team__swap-spacer { width: 36px; }
+.roster-team__members > li.is-swap-selected { background: var(--accent-surface); box-shadow: inset 3px 0 0 var(--accent); }
+.roster-icon-button.roster-icon-button--swap-target { color: var(--accent); border-color: var(--accent); }
 
 .roster-team__members > li {
   display: grid;
