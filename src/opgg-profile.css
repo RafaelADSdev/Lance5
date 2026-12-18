@@ -141,8 +141,8 @@
 .opgg-dashboard {
   display: grid;
   grid-template-columns: minmax(235px, 1fr) minmax(0, 3fr);
-  grid-template-areas: "rank feed" "champions feed" "seasons seasons";
-  grid-template-rows: auto 1fr auto;
+  grid-template-areas: "scout scout" "rank feed" "seasons seasons";
+  grid-template-rows: auto auto auto;
   align-items: start;
   gap: 16px;
 }
@@ -150,7 +150,40 @@
 .opgg-dashboard__aside { grid-area: rank; display: grid; min-width: 0; gap: 10px; }
 .opgg-dashboard__aside .opgg-ranked { grid-template-columns: minmax(0, 1fr); gap: 9px; }
 .opgg-dashboard__feed { grid-area: feed; display: grid; min-width: 0; gap: 10px; }
-.opgg-dashboard__champions { grid-area: champions; min-width: 0; }
+.opgg-dashboard__scout { grid-area: scout; min-width: 0; }
+.opgg-scout { display: grid; grid-template-columns: minmax(0, 1.25fr) repeat(3, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--opgg-surface); }
+.opgg-scout__card { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 14px 16px; }
+.opgg-scout__card + .opgg-scout__card { border-inline-start: 1px solid var(--border); }
+.opgg-scout__label { display: flex; align-items: center; gap: 6px; color: var(--muted); font: 700 .66rem/1.2 var(--mono); letter-spacing: .07em; text-transform: uppercase; }
+.opgg-scout__label svg { flex: none; color: var(--accent); }
+.opgg-scout__card > p { color: var(--muted); font-size: .74rem; line-height: 1.4; }
+.opgg-scout__card > p > span { font-weight: 800; }
+.opgg-scout__rank { background: linear-gradient(135deg, var(--accent-surface), transparent 75%); }
+.opgg-scout__rank > strong { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; color: var(--accent-bright); font: 800 clamp(1.9rem, 3.4vw, 2.5rem)/1 var(--display); }
+.opgg-scout__rank > strong small { color: var(--muted); font: 700 .75rem var(--mono); }
+.opgg-scout__none { color: var(--quiet) !important; font-size: .78rem; }
+.opgg-scout__rank > .opgg-scout__none { font: 800 1.8rem/1 var(--display); }
+.opgg-scout__lanes, .opgg-scout__champions { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.opgg-scout__lanes li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 6px; row-gap: 3px; font-size: .78rem; font-weight: 700; }
+.opgg-scout__lanes li .lane-icon { font-size: 16px; }
+.opgg-scout__lanes li b { font: 700 .74rem var(--mono); color: var(--text); }
+.opgg-scout__lanes li i { grid-column: 1 / -1; height: 3px; overflow: hidden; border-radius: 2px; background: var(--border); }
+.opgg-scout__lanes li i span { display: block; height: 100%; background: var(--accent); }
+.opgg-scout__champions li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.opgg-scout__champions img, .opgg-scout__champions .opgg-art-empty { flex: none; width: 30px; height: 30px; border: 1px solid var(--border); border-radius: 4px; }
+.opgg-scout__champions li > span { display: grid; min-width: 0; }
+.opgg-scout__champions strong { overflow: hidden; font-size: .8rem; text-overflow: ellipsis; white-space: nowrap; }
+.opgg-scout__champions small { color: var(--muted); font-size: .7rem; }
+.opgg-scout__champions em { font-style: normal; font-weight: 800; }
+.opgg-scout__form { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
+.opgg-scout__form li { display: grid; height: 24px; place-items: center; border-radius: 3px; background: var(--border); color: #fff; font: 800 .66rem/1 var(--mono); }
+.opgg-scout__form li.opgg-win { background: var(--opgg-win); color: #fff; }
+.opgg-scout__form li.opgg-loss { background: var(--opgg-loss); color: #fff; }
+.opgg-scout__form li.is-void { color: var(--muted); }
+.opgg-dashboard__aside .opgg-ranked-card { gap: 8px; padding-block: 12px; }
+.opgg-dashboard__aside .opgg-ranked-card__rank > strong { font-size: 1.75rem; }
+.opgg-ranked__idle { display: flex; align-items: center; gap: 6px; border: 1px dashed var(--border); border-radius: var(--radius); padding: 9px 12px; color: var(--muted); font-size: .75rem; }
+.opgg-ranked__idle svg { flex: none; color: var(--quiet); }
 .opgg-dashboard__seasons { grid-area: seasons; min-width: 0; border-block-start: 1px solid var(--border); padding-block-start: 16px; }
 
 .opgg-overview-meta, .opgg-recent-champs {
@@ -297,7 +330,11 @@
 @keyframes opgg-spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 850px) {
-  .opgg-dashboard { grid-template-columns: minmax(0, 1fr); grid-template-areas: "rank" "feed" "champions" "seasons"; grid-template-rows: auto; }
+  .opgg-dashboard { grid-template-columns: minmax(0, 1fr); grid-template-areas: "scout" "rank" "feed" "seasons"; grid-template-rows: auto; }
+  .opgg-scout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .opgg-scout__card + .opgg-scout__card { border-inline-start: 0; }
+  .opgg-scout__card:nth-child(even) { border-inline-start: 1px solid var(--border); }
+  .opgg-scout__card:nth-child(n + 3) { border-block-start: 1px solid var(--border); }
   .opgg-dashboard__aside .opgg-ranked { grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); }
 }
 
