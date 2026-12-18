@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from 'node:crypto';
-import { bid, expire, extend, migrateLegacyDraft, nominate, pause, resume, setPace, startDraft } from './auction-draft.mjs';
+import { bid, expire, extend, migrateLegacyDraft, pause, resume, setPace, startDraft } from './auction-draft.mjs';
 import { DEFAULT_PACE, STARTING_BALANCE, TEAM_SIZE, draftPool } from './auction-rules.mjs';
 import { HttpError } from './errors.mjs';
 import { hash, token } from './store.mjs';
@@ -94,7 +94,7 @@ export function createRoom(store, input, { userId = null, password, open = false
       bid: null,
       history: [],
       deadlineAt: null,
-      format: 'nomination',
+      format: 'open',
       pace: DEFAULT_PACE,
     },
     auth: { organizerHash: hash(organizerToken), organizerUserId: userId, captains: {}, captainUserIds: {} },
@@ -413,7 +413,7 @@ export function synchronizeAuction(store, record, now) {
   store.save(record);
 }
 
-const CAPTAIN_ACTIONS = new Set(['nominate', 'bid']);
+const CAPTAIN_ACTIONS = new Set(['bid']);
 
 function requireCaptain(viewer, action) {
   if (viewer.role === 'organizer') return;
@@ -443,9 +443,6 @@ export function applyAction(store, record, viewer, action, now) {
       break;
     case 'setPace':
       setPace(room, action.pace);
-      break;
-    case 'nominate':
-      nominate(room, action, now);
       break;
     case 'bid':
       bid(room, action, now);

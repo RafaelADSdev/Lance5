@@ -158,13 +158,10 @@ test('opens password rooms without Supabase and ties auction permissions to the 
 
   const started = await action({ type: 'start' });
   assert.equal(started.status, 200);
-  const { nominatorId } = started.data.room;
-  const prospect = started.data.room.players.find((player) => !player.captain);
-  const bid = { type: 'nominate', playerId: prospect.id, captainId: nominatorId, amount: 4 };
-  const [nominatorToken, otherToken] = nominatorId === mage.id ? [firstToken, secondToken] : [secondToken, firstToken];
+  const bid = { type: 'bid', playerId: started.data.room.currentId, captainId: mage.id, amount: 4 };
   assert.equal((await action(bid, thirdToken)).status, 403);
-  assert.equal((await action(bid, otherToken)).status, 403);
-  assert.equal((await action(bid, nominatorToken)).status, 200);
+  assert.equal((await action(bid, secondToken)).status, 403);
+  assert.equal((await action(bid, firstToken)).status, 200);
 
   const late = await enter({ player: { nick: 'Atrasado', lane: 'top' } });
   assert.equal(late.status, 409);

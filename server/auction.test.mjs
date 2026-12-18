@@ -158,15 +158,9 @@ test('organizers can create teams during setup and edit their identity throughou
   assert.deepEqual(started.data.room.teams[1], persisted);
 
   const opening = started.data.room;
-  assert.equal(opening.phase, 'nominate');
-  const [prospect] = opening.players.filter((player) => !player.captain);
-  const memberNominates = opening.nominatorId === captain.id;
-  const nomination = await action({ type: 'nominate', captainId: opening.nominatorId, playerId: prospect.id, amount: 3 },
-    memberNominates ? member.token : setup.token);
-  assert.equal(nomination.status, 200);
-  if (memberNominates) {
-    assert.equal((await action({ type: 'bid', captainId: founder.id, playerId: prospect.id, amount: 5 })).status, 200);
-  }
+  assert.equal(opening.phase, 'bidding');
+  const prospect = { id: opening.currentId };
+  assert.equal((await action({ type: 'bid', captainId: founder.id, playerId: prospect.id, amount: 3 })).status, 200);
   const winner = await action({ type: 'bid', captainId: captain.id, playerId: prospect.id, amount: 7 }, member.token);
   assert.equal(winner.status, 200);
   const beforeLiveEdit = winner.data.room;
@@ -186,7 +180,7 @@ test('organizers can create teams during setup and edit their identity throughou
   const completed = (await roomRequest()).data.room;
   assert.equal(completed.status, 'complete');
   const award = { playerId: beforeLiveEdit.currentId, price: 7 };
-  assert.deepEqual(completed.history, [{ playerId: award.playerId, captainId: captain.id, amount: award.price, nominatedBy: opening.nominatorId }]);
+  assert.deepEqual(completed.history, [{ playerId: award.playerId, captainId: captain.id, amount: award.price }]);
   const finishedTeam = { ...team, name: 'Time campeão', logo, balance: 0, players: [] };
   assert.equal((await action({ type: 'upsertTeam', team: finishedTeam }, member.token)).status, 403);
   assert.equal((await action({ type: 'upsertTeam', team: newTeam })).status, 409);
@@ -198,7 +192,7 @@ test('organizers can create teams during setup and edit their identity throughou
   });
 });
 
-test('runs a nomination auction over HTTP, with captain permissions, races and no viewers', async (testContext) => {
+test('runs an open auction over HTTP, with captain permissions, races and no viewers', async (testContext) => {
   const directory = await mkdtemp(join(tmpdir(), 'resenha-draft-'));
   const clock = fakeClock();
   let app = await startServer(directory, createRiotLookup(), clock);
@@ -217,78 +211,77 @@ test('runs a nomination auction over HTTP, with captain permissions, races and n
   const setup = await roomRequest({ token: data.token });
   const { room, invites } = setup.data;
   const tokenOf = (captainId) => invites.captains[captainId];
+  const [first, second] = room.teams.map(({ captainId }) => captainId);
   assert.equal(room.players.length, 10);
   assert.equal(room.pace, 'normal');
   assert.equal(room.upcomingCount, 0);
   assert.equal((await roomRequest()).data.invites, undefined);
-  const [firstCaptain] = room.teams.map(({ captainId }) => captainId);
-  assert.equal((await action({ type: 'start' }, tokenOf(firstCaptain))).status, 403);
-  assert.equal((await action({ type: 'setPace', pace: 'fast' }, tokenOf(firstCaptain))).status, 403);
+  assert.equal((await action({ type: 'start' }, tokenOf(first))).status, 403);
+  assert.equal((await action({ type: 'setPace', pace: 'fast' }, tokenOf(first))).status, 403);
   assert.equal((await action({ type: 'setPace', pace: 'calm' })).data.room.pace, 'calm');
   assert.equal((await action({ type: 'setPace', pace: 'normal' })).status, 200);
 
   const { data: opening } = await action({ type: 'start' });
-  const nominator = opening.room.nominatorId;
-  const rival = opening.room.teams.map(({ captainId }) => captainId).find((id) => id !== nominator);
+  const { room: stored } = JSON.parse(await readFile(roomFile, 'utf8'));
+  const order = [stored.currentId, ...stored.queue];
+  assert.deepEqual(new Set(order), new Set(room.players.filter((player) => !player.captain).map(({ id }) => id)));
   assert.equal(opening.room.status, 'live');
-  assert.equal(opening.room.phase, 'nominate');
-  assert.equal(opening.room.deadlineAt, clock.now() + 30_000);
-  assert.equal(opening.room.upcomingCount, 8);
+  assert.equal(opening.room.currentId, order[0]);
+  assert.deepEqual(opening.room.queue, [], 'the upcoming order stays secret');
+  assert.equal(opening.room.upcomingCount, 7);
+  assert.equal(opening.room.bid, null);
+  assert.equal(opening.room.deadlineAt, clock.now() + 20_000);
   assert.equal((await action({ type: 'setPace', pace: 'fast' })).status, 409);
-  const pool = opening.room.players.filter((player) => !player.captain);
-  const nominateBody = { type: 'nominate', captainId: nominator, playerId: pool[0].id, amount: 2 };
-  assert.equal((await action(nominateBody, tokenOf(rival))).status, 403);
-  assert.equal((await action({ ...nominateBody, captainId: rival }, tokenOf(rival))).status, 409);
-  assert.equal((await request(app.baseUrl, `${roomPath}/actions`, { body: nominateBody })).status, 403);
 
-  const { data: lot } = await action(nominateBody, tokenOf(nominator));
-  assert.equal(lot.room.phase, 'bidding');
-  assert.equal(lot.room.currentId, pool[0].id);
-  assert.deepEqual(lot.room.bid, { captainId: nominator, amount: 2 });
-  assert.equal(lot.room.deadlineAt, clock.now() + 20_000);
-  assert.equal(lot.room.upcomingCount, 7);
+  const lot = { type: 'bid', captainId: first, playerId: order[0], amount: 2 };
+  assert.equal((await action(lot, tokenOf(second))).status, 403);
+  assert.equal((await request(app.baseUrl, `${roomPath}/actions`, { body: lot })).status, 403);
+  assert.equal((await action(lot, tokenOf(first))).status, 200);
 
-  clock.advanceTo(lot.room.deadlineAt - 3000);
-  const raise = { type: 'bid', captainId: rival, playerId: pool[0].id, amount: 5 };
-  const races = await Promise.all([action(raise, tokenOf(rival)), action(raise, tokenOf(rival))]);
+  clock.advanceTo(opening.room.deadlineAt - 3000);
+  const raise = { type: 'bid', captainId: second, playerId: order[0], amount: 5 };
+  const races = await Promise.all([action(raise, tokenOf(second)), action(raise, tokenOf(second))]);
   assert.deepEqual(races.map((response) => response.status).sort(), [200, 409]);
   const raised = races.find((response) => response.status === 200).data.room;
   assert.equal(raised.deadlineAt, clock.now() + 10_000);
-  assert.equal((await action({ ...raise, captainId: nominator, amount: 4 }, tokenOf(nominator))).status, 409);
+  assert.equal((await action({ ...raise, captainId: first, amount: 4 }, tokenOf(first))).status, 409);
 
   clock.jumpTo(raised.deadlineAt);
-  const late = await action({ ...raise, captainId: nominator, amount: 9 }, tokenOf(nominator));
-  assert.equal(late.status, 409);
+  assert.equal((await action({ ...raise, captainId: first, amount: 9 }, tokenOf(first))).status, 409);
   clock.advanceTo(clock.now());
   const { room: awarded } = JSON.parse(await readFile(roomFile, 'utf8'));
-  assert.deepEqual(awarded.history, [{ playerId: pool[0].id, captainId: rival, amount: 5, nominatedBy: nominator }]);
-  assert.equal(awarded.teams.find(({ captainId }) => captainId === rival).balance, 45);
-  assert.equal(awarded.phase, 'nominate');
-  assert.equal(awarded.nominatorId, rival);
-  assert.equal(awarded.deadlineAt, clock.now() + 30_000);
+  assert.deepEqual(awarded.history, [{ playerId: order[0], captainId: second, amount: 5 }]);
+  assert.equal(awarded.teams.find(({ captainId }) => captainId === second).balance, 45);
+  assert.equal(awarded.currentId, order[1]);
+  assert.equal(awarded.deadlineAt, clock.now() + 20_000);
+
+  // Nobody bids: the richest team with a free slot takes the player for 1 coin.
+  clock.advanceTo(awarded.deadlineAt);
+  const idle = (await roomRequest()).data.room;
+  assert.deepEqual(idle.history[1], { playerId: order[1], captainId: first, amount: 1, assignment: 'noBid' });
 
   // Pausing freezes the clock, even across a restart, and resuming restores the remaining time.
-  clock.advanceTo(awarded.deadlineAt - 12_000);
-  assert.equal((await action({ type: 'pauseAuction' }, tokenOf(rival))).status, 403);
+  clock.advanceTo(idle.deadlineAt - 12_000);
+  assert.equal((await action({ type: 'pauseAuction' }, tokenOf(first))).status, 403);
   const paused = (await action({ type: 'pauseAuction' })).data.room;
   assert.equal(paused.paused, true);
   assert.equal(paused.deadlineAt, null);
   await app.close();
   clock.advanceTo(clock.now() + 600_000);
   app = await startServer(directory, createRiotLookup(), clock);
-  assert.equal((await roomRequest()).data.room.phase, 'nominate');
+  assert.equal((await roomRequest()).data.room.currentId, order[2]);
   const resumed = (await action({ type: 'resumeAuction' })).data.room;
   assert.equal(resumed.deadlineAt, clock.now() + 12_000);
   const extended = (await action({ type: 'extendClock' })).data.room;
   assert.equal(extended.deadlineAt, clock.now() + 27_000);
 
-  // With nobody acting, idle nominations still sell every player at 1 coin and the draft ends.
+  // With nobody acting, every remaining player still goes for 1 coin and the draft ends.
   clock.advanceTo(clock.now() + 20 * 60_000);
   const finished = (await roomRequest()).data.room;
   assert.equal(finished.status, 'complete');
   assert.equal(finished.deadlineAt, null);
   assert.equal(finished.upcomingCount, 0);
-  assert.equal(finished.history.length, 8);
+  assert.deepEqual(finished.history.map(({ playerId }) => playerId), order);
   assert.deepEqual(finished.teams.map((team) => team.players.length), [4, 4]);
   assert.ok(finished.history.slice(1).every((entry) => entry.captainId && entry.amount === 1));
   assert.ok(finished.history.every((entry) => entry.assignment !== 'random'));
@@ -323,17 +316,16 @@ test('continues a room that was live under the old turn rules after a restart', 
   const stored = JSON.parse(await readFile(roomFile, 'utf8'));
   assert.equal(stored.turn, undefined);
   assert.equal(stored.requeuedPlayerIds, undefined);
-  assert.equal(stored.room.format, 'nomination');
-  assert.equal(stored.room.phase, 'bidding');
+  assert.equal(stored.room.format, 'open');
   assert.equal(stored.room.turnCaptainId, undefined);
   assert.equal(stored.room.deadlineAt, clock.now() + 20_000);
-  assert.deepEqual(stored.room.queue, []);
+  assert.deepEqual(stored.room.queue, pool.slice(1));
 
   clock.advanceTo(stored.room.deadlineAt);
   const room = (await request(app.baseUrl, roomPath)).data.room;
-  assert.deepEqual(room.history, [{ playerId: pool[0], captainId: first, amount: 8, nominatedBy: first }]);
-  assert.equal(room.phase, 'nominate');
-  assert.equal(room.upcomingCount, pool.length - 1);
+  assert.deepEqual(room.history, [{ playerId: pool[0], captainId: first, amount: 8 }]);
+  assert.equal(room.currentId, pool[1]);
+  assert.equal(room.upcomingCount, pool.length - 2);
 });
 
 test('imports a BR profile icon without a Riot key and stores uploaded photos separately', async (testContext) => {

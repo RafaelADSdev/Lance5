@@ -13,7 +13,7 @@ const passwordMinimum = 6;
 const auctionRules = [
   { icon: Coins, title: `${STARTING_BALANCE} moedas`, detail: 'Saldo de cada capitão' },
   { icon: Users, title: '5 por time', detail: 'Capitão e 4 jogadores' },
-  { icon: Clock3, title: 'Capitães indicam', detail: 'Todo lote é disputado, sem sorteio' },
+  { icon: Clock3, title: 'Lance livre', detail: 'O relógio volta a cada lance' },
 ];
 
 function PortalHero() {

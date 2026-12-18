@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, ChevronDown, CircleAlert, Clock3, Coins, Copy, Crown, DoorOpen, FlaskConical, Gavel, Hand, Link2, LoaderCircle,
-  LogOut, Pencil, Plus, Radio, Shield, Trophy, UserRound, Users, X,
+  ArrowLeft, ArrowRight, ChevronDown, CircleAlert, Clock3, Coins, Copy, Crown, DoorOpen, FlaskConical, Gavel, Link2, LoaderCircle,
+  LogOut, Pencil, Plus, Radio, Shield, Shuffle, Trophy, UserRound, Users, X,
 } from 'lucide-react';
 import { STARTING_BALANCE, paceOf } from '../server/auction-rules.mjs';
 import { Auction } from './Auction.jsx';
@@ -14,7 +14,7 @@ import { TournamentView } from './Tournament.jsx';
 import { listJoinedRooms, roomHeaders, roomInviteUrl, roomUrl, useRoom } from './room.js';
 
 const tabs = [
-  { id: 'auction', label: 'Sala de leilão', icon: Gavel, description: 'Capitães indicam, todo mundo disputa: monte os times no lance.' },
+  { id: 'auction', label: 'Sala de leilão', icon: Gavel, description: 'Ordem sorteada, lance livre: monte os times no leilão.' },
   { id: 'players', label: 'Jogadores', icon: Users, description: 'Cadastre a galera, indique as rotas e escolha os capitães.' },
   { id: 'teams', label: 'Times', icon: Shield, description: 'Veja as escalações e o saldo de cada capitão.' },
   { id: 'tournament', label: 'Jogos', icon: Trophy, description: 'Sorteie os confrontos: todos contra todos, e os 2 primeiros vão para a final.' },
@@ -158,7 +158,7 @@ function Rules({ room }) {
     : STARTING_BALANCE;
   const pace = paceOf(room);
   return <div className="rules-strip" aria-label="Regras do leilão">
-    <div><Hand size={19} /><span><strong>Capitães indicam</strong><small>Em rodízio, abrindo com 1 moeda</small></span></div>
+    <div><Shuffle size={19} /><span><strong>Ordem sorteada</strong><small>Qualquer capitão dá lance</small></span></div>
     <div><Clock3 size={19} /><span><strong>{pace.lotMs / 1000}s por lote</strong><small>Cada lance garante {pace.resetMs / 1000}s</small></span></div>
     <div><Coins size={19} /><span><strong>{startingBalance} moedas</strong><small>Por capitão</small></span></div>
     <div><Users size={19} /><span><strong>5 por time</strong><small>Capitão + 4 jogadores</small></span></div>

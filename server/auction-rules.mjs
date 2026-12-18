@@ -3,12 +3,11 @@ export const STARTING_BALANCE = 50;
 export const TEAM_SIZE = 5;
 export const EXTEND_MS = 15_000;
 
-// nominateMs: time the captain on the clock has to put a player up.
-// lotMs: time a freshly nominated lot runs. resetMs: every bid leaves at least this much on the clock.
+// lotMs: time each player stays up for bids. resetMs: every bid leaves at least this much on the clock.
 export const PACES = {
-  fast: { label: 'Rápido', nominateMs: 20_000, lotMs: 15_000, resetMs: 8_000 },
-  normal: { label: 'Padrão', nominateMs: 30_000, lotMs: 20_000, resetMs: 10_000 },
-  calm: { label: 'Com calma', nominateMs: 45_000, lotMs: 30_000, resetMs: 15_000 },
+  fast: { label: 'Rápido', lotMs: 15_000, resetMs: 8_000 },
+  normal: { label: 'Padrão', lotMs: 20_000, resetMs: 10_000 },
+  calm: { label: 'Com calma', lotMs: 30_000, resetMs: 15_000 },
 };
 export const DEFAULT_PACE = 'normal';
 
@@ -30,7 +29,7 @@ export function draftedIds(room) {
   return new Set(room.teams.flatMap((team) => [team.captainId, ...team.players.map(({ playerId }) => playerId)]));
 }
 
-// Players still waiting to be nominated, in registration order.
+// Players still waiting for their lot, in registration order.
 export function draftPool(room) {
   const taken = draftedIds(room);
   return room.players.filter((player) => !player.captain && !taken.has(player.id) && player.id !== room.currentId);

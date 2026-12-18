@@ -2,8 +2,9 @@ import { randomInt } from 'node:crypto';
 import { EXTEND_MS, PACES, TEAM_SIZE, draftPool, maximumBid, openSlots, paceOf } from './auction-rules.mjs';
 import { HttpError } from './errors.mjs';
 
-// Nomination auction: captains take turns putting a player up with an opening bid, then any
-// captain may outbid until the clock runs out. Every lot has a bid, so nobody is ever drawn.
+// Open auction in random order: players come up in a shuffled order and any captain may bid
+// until the clock runs out. A player nobody bids on is not free: they go for 1 coin to the team
+// with the most coins left, so holding money back never pays off.
 
 function shuffle(values) {
   const result = [...values];
@@ -28,8 +29,7 @@ function finish(room) {
   room.phase = null;
   room.currentId = null;
   room.bid = null;
-  room.nominatorId = null;
-  room.nominatedBy = null;
+  room.queue = [];
   room.deadlineAt = null;
   room.clockMs = null;
   room.paused = false;
@@ -43,35 +43,35 @@ function award(room, playerId, captainId, amount, extra = {}) {
   room.history.push({ playerId, captainId, amount, ...extra });
 }
 
-// Hands the clock to the next captain in the nomination order that still has a free slot.
-function advance(room, now, afterCaptainId) {
-  room.phase = 'nominate';
+// Teams that would receive a player nobody bid on: open slots and the most coins left.
+export function noBidCandidates(room) {
+  const open = room.teams.filter((team) => openSlots(team) > 0);
+  const richest = Math.max(...open.map(({ balance }) => balance));
+  return open.filter(({ balance }) => balance === richest);
+}
+
+// Puts the next player from the shuffled queue up for auction.
+function advance(room, now) {
+  room.phase = 'bidding';
   room.currentId = null;
   room.bid = null;
-  room.nominatedBy = null;
-  const pool = draftPool(room);
+  const waiting = new Set(draftPool(room).map(({ id }) => id));
+  room.queue = room.queue.filter((id) => waiting.has(id));
+  for (const id of waiting) if (!room.queue.includes(id)) room.queue.push(id);
   const open = room.teams.filter((team) => openSlots(team) > 0);
-  if (!pool.length || !open.length) {
-    for (const player of pool) room.history.push({ playerId: player.id, captainId: null, amount: 0 });
+  if (!room.queue.length || !open.length) {
+    for (const id of room.queue) room.history.push({ playerId: id, captainId: null, amount: 0 });
     finish(room);
     return;
   }
   if (open.length === 1) {
     // Nobody is left to bid against: the last team takes everyone remaining at the minimum price.
-    for (const player of pool.slice(0, openSlots(open[0]))) award(room, player.id, open[0].captainId, 1, { assignment: 'lastTeam' });
-    advance(room, now, afterCaptainId);
+    for (const id of room.queue.splice(0, openSlots(open[0]))) award(room, id, open[0].captainId, 1, { assignment: 'lastTeam' });
+    advance(room, now);
     return;
   }
-  const order = room.nominationOrder;
-  const start = order.indexOf(afterCaptainId);
-  for (let step = 1; step <= order.length; step += 1) {
-    const captainId = order[(start + step + order.length) % order.length];
-    if (openSlots(teamOf(room, captainId)) > 0) {
-      room.nominatorId = captainId;
-      setClock(room, now, paceOf(room).nominateMs);
-      return;
-    }
-  }
+  room.currentId = room.queue.shift();
+  setClock(room, now, paceOf(room).lotMs);
 }
 
 export function startDraft(record, now) {
@@ -84,14 +84,14 @@ export function startDraft(record, now) {
     throw new HttpError(409, 'Há mais jogadores do que vagas. Defina mais capitães ou ajuste a lista.');
   }
   room.status = 'live';
-  room.format = 'nomination';
+  room.format = 'open';
   room.pace = PACES[room.pace] ? room.pace : 'normal';
-  room.queue = [];
   room.history = [];
   room.paused = false;
   room.pausedRemainingMs = null;
-  room.nominationOrder = shuffle(room.teams.map(({ captainId }) => captainId));
-  advance(room, now, room.nominationOrder.at(-1));
+  room.currentId = null;
+  room.queue = shuffle(players.map(({ id }) => id));
+  advance(room, now);
 }
 
 function requireLive(room) {
@@ -99,78 +99,39 @@ function requireLive(room) {
   if (room.paused) throw new HttpError(409, 'O leilão está pausado.');
 }
 
-function amountFor(team, amount, minimum) {
-  if (!Number.isInteger(amount) || amount < minimum) {
-    throw new HttpError(409, minimum > 1 ? `O lance precisa ser de pelo menos ${minimum} moedas.` : 'O lance mínimo é de 1 moeda.');
-  }
-  const limit = maximumBid(team);
-  if (amount > limit) {
-    throw new HttpError(409, `O máximo deste time é ${limit} ${limit === 1 ? 'moeda' : 'moedas'}, considerando as vagas restantes.`);
-  }
-  return amount;
-}
-
-export function nominate(room, { captainId, playerId, amount = 1 }, now) {
-  requireLive(room);
-  if (room.phase !== 'nominate' || captainId !== room.nominatorId) {
-    throw new HttpError(409, 'A vez de indicar mudou. Confira quem está indicando.');
-  }
-  if (!draftPool(room).some(({ id }) => id === playerId)) {
-    throw new HttpError(409, 'Este jogador não está mais disponível.');
-  }
-  const team = teamOf(room, captainId);
-  room.bid = { captainId, amount: amountFor(team, amount, 1) };
-  room.phase = 'bidding';
-  room.currentId = playerId;
-  room.nominatedBy = captainId;
-  room.nominatorId = null;
-  setClock(room, now, paceOf(room).lotMs);
-}
-
 export function bid(room, { captainId, playerId, amount }, now) {
   requireLive(room);
-  if (room.phase !== 'bidding' || playerId !== room.currentId) {
-    throw new HttpError(409, 'O jogador em leilão mudou. Confira o lote atual.');
-  }
+  if (playerId !== room.currentId) throw new HttpError(409, 'O jogador em leilão mudou. Confira o lote atual.');
   if (now >= room.deadlineAt) throw new HttpError(409, 'O tempo deste lote acabou.');
   if (room.bid?.captainId === captainId) throw new HttpError(409, 'Seu time já tem o maior lance.');
   const team = teamOf(room, captainId);
   if (!team || openSlots(team) === 0) throw new HttpError(409, 'Este time já está completo.');
   const minimum = (room.bid?.amount ?? 0) + 1;
-  if (Number.isInteger(amount) && amount < minimum) {
-    throw new HttpError(409, `Alguém já ofertou ${minimum - 1}. O lance precisa ser de pelo menos ${minimum} moedas.`);
+  if (!Number.isInteger(amount) || amount < minimum) {
+    throw new HttpError(409, room.bid
+      ? `Alguém já ofertou ${minimum - 1}. O lance precisa ser de pelo menos ${minimum} moedas.`
+      : 'O lance mínimo é de 1 moeda.');
   }
-  room.bid = { captainId, amount: amountFor(team, amount, minimum) };
+  const limit = maximumBid(team);
+  if (amount > limit) {
+    throw new HttpError(409, `O máximo deste time é ${limit} ${limit === 1 ? 'moeda' : 'moedas'}, considerando as vagas restantes.`);
+  }
+  room.bid = { captainId, amount };
   const { resetMs } = paceOf(room);
   if (room.deadlineAt - now < resetMs) setClock(room, now, resetMs);
 }
 
-// Prefer a player for a lane the captain still lacks, so an idle captain gets a useful pick.
-function autoPick(room, captainId) {
-  const team = teamOf(room, captainId);
-  const players = new Map(room.players.map((player) => [player.id, player]));
-  const covered = new Set([captainId, ...team.players.map(({ playerId }) => playerId)].map((id) => players.get(id)?.lane));
-  const pool = draftPool(room);
-  const needed = pool.filter((player) => !covered.has(player.lane) && player.lane !== 'fill');
-  const choices = needed.length ? needed : pool;
-  return choices[randomInt(choices.length)];
-}
-
 // Called when the clock runs out.
 export function expire(room, now) {
-  if (room.status !== 'live' || room.paused) return;
-  if (room.phase === 'nominate') {
-    const captainId = room.nominatorId;
-    const player = autoPick(room, captainId);
-    nominate(room, { captainId, playerId: player.id, amount: 1 }, now);
-    room.autoNominated = true;
-    return;
+  if (room.status !== 'live' || room.paused || !room.currentId) return;
+  if (room.bid) {
+    award(room, room.currentId, room.bid.captainId, room.bid.amount);
+  } else {
+    const candidates = noBidCandidates(room);
+    const team = candidates[randomInt(candidates.length)];
+    award(room, room.currentId, team.captainId, 1, { assignment: 'noBid' });
   }
-  const extra = { nominatedBy: room.nominatedBy };
-  if (room.autoNominated) extra.autoNominated = true;
-  delete room.autoNominated;
-  award(room, room.currentId, room.bid.captainId, room.bid.amount, extra);
-  advance(room, now, extra.nominatedBy);
+  advance(room, now);
 }
 
 export function pause(room, now) {
@@ -200,24 +161,21 @@ export function setPace(room, pace) {
   room.pace = pace;
 }
 
-// Rooms that were live under the old turn-based rules continue as a nomination auction.
+// Rooms that were live under earlier rules (captain turns or nominations) continue in random order.
 export function migrateLegacyDraft(room, now) {
-  if (room.status !== 'live' || room.format === 'nomination') return false;
-  room.format = 'nomination';
+  if (room.status !== 'live' || room.format === 'open') return false;
+  room.format = 'open';
   room.pace = PACES[room.pace] ? room.pace : 'normal';
-  room.queue = [];
   room.paused = false;
   room.pausedRemainingMs = null;
-  room.nominationOrder ??= room.teams.map(({ captainId }) => captainId);
-  for (const key of ['turnCaptainId', 'turnDirection', 'turnVersion']) delete room[key];
-  if (room.currentId && room.bid) {
+  for (const key of ['turnCaptainId', 'turnDirection', 'turnVersion', 'nominationOrder', 'nominatorId', 'nominatedBy', 'autoNominated']) delete room[key];
+  const waiting = draftPool(room).map(({ id }) => id);
+  room.queue = [...(room.queue ?? []).filter((id) => waiting.includes(id)), ...shuffle(waiting.filter((id) => !room.queue?.includes(id)))];
+  if (room.currentId) {
     room.phase = 'bidding';
-    room.nominatedBy = room.bid.captainId;
-    room.nominatorId = null;
     setClock(room, now, paceOf(room).lotMs);
   } else {
-    room.currentId = null;
-    advance(room, now, room.nominationOrder.at(-1));
+    advance(room, now);
   }
   return true;
 }

@@ -1,19 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Activity, ArrowRight, Check, ChevronDown, ChevronRight, Clock3, Coins, Crown, Gavel, Hand, Link2, Minus,
-  Pause, Play, Plus, Radio, Search, Shuffle, TimerReset, Trophy, Users, UserRoundPlus, Volume2, VolumeX, Zap,
+  Activity, ArrowRight, Check, ChevronDown, ChevronRight, Clock3, Coins, Crown, Gavel, Link2,
+  Pause, Play, Radio, Shuffle, TimerReset, Trophy, Users, UserRoundPlus, Volume2, VolumeX,
 } from 'lucide-react';
-import { PACES, TEAM_SIZE, draftPool, maximumBid, openSlots, paceOf } from '../server/auction-rules.mjs';
-import { LaneIcon, lanes } from './lanes.jsx';
+import { PACES, TEAM_SIZE, maximumBid, openSlots, paceOf } from '../server/auction-rules.mjs';
+import { lanes } from './lanes.jsx';
 import { Avatar, LaneBadge, ProfileDialog } from './Roster.jsx';
 import { TeamLogo, teamName } from './TeamIdentity.jsx';
 import { useAuctionSound } from './useAuctionSound.js';
 import './auction-turns.css';
-import './auction-nomination.css';
+import './auction-live.css';
 
 const bidIncrements = [1, 2, 5, 10];
 const coreLanes = ['top', 'jungle', 'mid', 'adc', 'support'];
-const laneFilters = ['all', ...coreLanes, 'fill'];
 
 function coins(amount) {
   return amount + (amount === 1 ? ' moeda' : ' moedas');
@@ -36,6 +35,13 @@ function missingLanes(team, find) {
 function ownCaptainId(room, viewer) {
   const id = viewer.role === 'organizer' ? viewer.playerId : viewer.captainId;
   return room.teams.some((team) => team.captainId === id) ? id : null;
+}
+
+// Mirrors the server: with no bid, the player goes to the open team with the most coins.
+function noBidTeams(room) {
+  const open = room.teams.filter((team) => openSlots(team) > 0);
+  const richest = Math.max(...open.map(({ balance }) => balance));
+  return open.filter(({ balance }) => balance === richest);
 }
 
 function useClock(room, clockOffset) {
@@ -70,8 +76,7 @@ function StageBar({ room, sound, organizer, onAction, busy }) {
   const live = room.status === 'live';
   const ModeIcon = room.paused ? Pause : live ? Radio : room.status === 'complete' ? Trophy : Gavel;
   const SoundIcon = sound.enabled ? Volume2 : VolumeX;
-  const mode = room.paused ? 'Pausado' : !live ? { setup: 'Preparação', complete: 'Leilão encerrado' }[room.status]
-    : room.phase === 'nominate' ? 'Indicação' : 'Em leilão';
+  const mode = room.paused ? 'Pausado' : !live ? { setup: 'Preparação', complete: 'Leilão encerrado' }[room.status] : 'Em leilão';
   const done = room.history.length;
   const total = done + (room.upcomingCount ?? 0) + (room.currentId ? 1 : 0);
   const position = Math.min(total, done + 1);
@@ -105,19 +110,29 @@ function StageBar({ room, sound, organizer, onAction, busy }) {
   );
 }
 
-function PacePicker({ room, onAction, busy }) {
+function SetupDeck({ room, onAction, busy }) {
+  const current = room.pace ?? 'normal';
   return (
-    <div className="auction-pace" role="radiogroup" aria-label="Ritmo do leilão">
-      {Object.entries(PACES).map(([id, pace]) => {
-        const selected = (room.pace ?? 'normal') === id;
-        return (
-          <button key={id} type="button" role="radio" aria-checked={selected} className={'auction-pace__option' + (selected ? ' is-selected' : '')}
-            disabled={busy} onClick={() => !selected && onAction({ type: 'setPace', pace: id })}>
-            <strong>{pace.label}</strong>
-            <small>{seconds(pace.nominateMs)} para indicar · {seconds(pace.lotMs)} por lote · volta a {seconds(pace.resetMs)}</small>
-          </button>
-        );
-      })}
+    <div className="auction-setup">
+      <div className="auction-setup__pace">
+        <span className="auction-setup__label">Ritmo dos lances</span>
+        <div className="auction-setup__options" role="radiogroup" aria-label="Ritmo do leilão">
+          {Object.entries(PACES).map(([id, pace]) => {
+            const selected = current === id;
+            return (
+              <button key={id} type="button" role="radio" aria-checked={selected} className="auction-setup__option"
+                disabled={busy} onClick={() => !selected && onAction({ type: 'setPace', pace: id })}>
+                <span className="auction-setup__option-name">{selected && <Check size={13} aria-hidden="true" />}{pace.label}</span>
+                <strong>{pace.lotMs / 1000}<small>s</small></strong>
+                <span className="auction-setup__option-detail">por jogador · lance garante {pace.resetMs / 1000}s</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <button className="auction-setup__start" type="button" disabled={busy} onClick={() => onAction({ type: 'start' })}>
+        <Play size={20} aria-hidden="true" /> Iniciar leilão
+      </button>
     </div>
   );
 }
@@ -141,8 +156,7 @@ function Welcome({ room, viewer, onAdd, onRegister, onInvite, onTeams, onAction,
     button = <button className="button primary" onClick={onAdd}><Users size={17} aria-hidden="true" /> Revisar jogadores <ArrowRight size={16} aria-hidden="true" /></button>;
     instruction = 'Há mais jogadores que vagas. Ajuste a lista ou indique mais capitães.';
   } else if (organizer && ready) {
-    button = <button className="button primary" disabled={busy} onClick={() => onAction({ type: 'start' })}><Play size={17} aria-hidden="true" /> Iniciar leilão <ArrowRight size={16} aria-hidden="true" /></button>;
-    instruction = `Os capitães se revezam indicando jogadores. Quem indica já abre com 1 moeda, e qualquer capitão pode cobrir. Escolha o ritmo:`;
+    instruction = 'Os jogadores entram em ordem sorteada e qualquer capitão dá lance a qualquer momento. Sem lance, o jogador vai por 1 moeda para o time com mais saldo.';
   } else if (organizer && room.access === 'password' && !room.demo && waitingForPlayers) {
     button = <button className="button primary" onClick={onInvite}><Link2 size={17} aria-hidden="true" /> Convidar jogadores <ArrowRight size={16} aria-hidden="true" /></button>;
     secondary = <button className="button secondary" onClick={onRegister}><UserRoundPlus size={17} aria-hidden="true" /> Cadastrar jogador</button>;
@@ -153,7 +167,7 @@ function Welcome({ room, viewer, onAdd, onRegister, onInvite, onTeams, onAction,
     button = <button className="button primary" onClick={onAdd}>{room.players.length ? <Users size={17} aria-hidden="true" /> : <UserRoundPlus size={17} aria-hidden="true" />} {room.players.length ? 'Gerenciar jogadores' : 'Cadastrar jogadores'} <ArrowRight size={16} aria-hidden="true" /></button>;
     instruction = 'Cadastre a galera e escolha pelo menos dois capitães para liberar o leilão.';
   } else {
-    instruction = `O leilão começa quando o organizador iniciar. Cada capitão terá ${seconds(pace.nominateMs)} para indicar um jogador.`;
+    instruction = `O leilão começa quando o organizador iniciar. Cada jogador fica ${seconds(pace.lotMs)} em leilão, em ordem sorteada.`;
   }
 
   const paid = room.history.filter((entry) => entry.captainId);
@@ -167,128 +181,20 @@ function Welcome({ room, viewer, onAdd, onRegister, onInvite, onTeams, onAction,
     { label: 'Vagas no draft', value: slots },
   ];
 
+  const showSetup = organizer && ready && room.status === 'setup';
   return (
-    <section className="auction-welcome" aria-labelledby="auction-welcome-heading">
+    <section className={'auction-welcome' + (showSetup ? ' has-setup' : '')} aria-labelledby="auction-welcome-heading">
       <StageBar room={room} sound={sound} />
       <div className="auction-welcome__body">
         <h2 id="auction-welcome-heading">{complete ? <>Times <em>definidos.</em></> : <>O draft <em>começa aqui.</em></>}</h2>
         <p>{instruction}</p>
-        {organizer && ready && room.status === 'setup' && <PacePicker room={room} onAction={onAction} busy={busy} />}
         {button && <div className="auction-welcome__actions">{button}{secondary}</div>}
       </div>
+      {showSetup && <SetupDeck room={room} onAction={onAction} busy={busy} />}
       <dl className="auction-welcome__figures">
         {figures.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{numberLabel(value)}</dd></div>)}
       </dl>
     </section>
-  );
-}
-
-function AmountStepper({ value, min, max, onChange, disabled }) {
-  return (
-    <div className="auction-stepper" role="group" aria-label="Valor do lance">
-      <button type="button" disabled={disabled || value <= min} onClick={() => onChange(value - 1)} aria-label="Diminuir"><Minus size={15} /></button>
-      <input type="number" inputMode="numeric" min={min} max={max} value={value} disabled={disabled}
-        onChange={(event) => onChange(Math.max(min, Math.min(max, Number.parseInt(event.target.value, 10) || min)))} aria-label="Moedas" />
-      <button type="button" disabled={disabled || value >= max} onClick={() => onChange(value + 1)} aria-label="Aumentar"><Plus size={15} /></button>
-    </div>
-  );
-}
-
-function PoolPicker({ room, find, canPick, team, busy, onNominate, onProfile }) {
-  const [filter, setFilter] = useState('all');
-  const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState(null);
-  const [amount, setAmount] = useState(1);
-  const pool = draftPool(room);
-  const needed = missingLanes(team, find);
-  const max = maximumBid(team);
-  const text = query.trim().toLocaleLowerCase('pt-BR');
-  const visible = pool.filter((player) => (filter === 'all' || player.lane === filter || (filter === 'fill' && player.fill)) &&
-    (!text || player.nick.toLocaleLowerCase('pt-BR').includes(text) || player.riotId?.toLocaleLowerCase('pt-BR').includes(text)));
-  const choice = selected && pool.find(({ id }) => id === selected);
-  const counts = Object.fromEntries(laneFilters.map((lane) => [lane, lane === 'all' ? pool.length : pool.filter((player) => player.lane === lane || (lane === 'fill' && player.fill)).length]));
-
-  return (
-    <div className="auction-pool">
-      <div className="auction-pool__toolbar">
-        <div className="auction-pool__filters" role="group" aria-label="Filtrar por rota">
-          {laneFilters.map((lane) => (
-            <button key={lane} type="button" aria-pressed={filter === lane} className={needed.includes(lane) && canPick ? 'is-needed' : undefined}
-              onClick={() => setFilter(lane)} disabled={!counts[lane] && lane !== 'all'}>
-              {lane === 'all' ? 'Todos' : <><LaneIcon lane={lane} /> {lanes[lane]}</>} <small>{counts[lane]}</small>
-            </button>
-          ))}
-        </div>
-        <label className="auction-pool__search">
-          <Search size={15} aria-hidden="true" />
-          <input type="search" placeholder="Buscar jogador" value={query} onChange={(event) => setQuery(event.target.value)} />
-        </label>
-      </div>
-      {canPick && needed.length > 0 && (
-        <p className="auction-pool__hint">Seu time ainda não tem: {needed.map((lane) => lanes[lane]).join(' · ')}</p>
-      )}
-      <ul className="auction-pool__list">
-        {visible.map((player) => {
-          const isSelected = choice?.id === player.id;
-          return (
-            <li key={player.id} className={isSelected ? 'is-selected' : undefined}>
-              <button type="button" className="auction-pool__player" disabled={!canPick || busy} aria-pressed={isSelected}
-                onClick={() => { setSelected(isSelected ? null : player.id); setAmount(1); }}>
-                <Avatar player={player} />
-                <span className="auction-pool__name">
-                  <strong>{player.nick}</strong>
-                  <span className="auction-pool__meta"><LaneBadge lane={player.lane} fill={player.fill} />{player.riotId && <small>{player.riotId}</small>}</span>
-                </span>
-                {isSelected && <Check className="auction-pool__check" size={17} aria-hidden="true" />}
-              </button>
-              {player.riotId && <button type="button" className="auction-pool__opgg" onClick={() => onProfile(player)} aria-label={'Ver perfil de ' + player.nick + ' no OP.GG'}><Activity size={14} aria-hidden="true" /></button>}
-            </li>
-          );
-        })}
-        {!visible.length && <li className="auction-pool__empty">Nenhum jogador com esse filtro.</li>}
-      </ul>
-      {canPick && (
-        <div className="auction-pool__confirm">
-          {choice ? (
-            <>
-              <span className="auction-pool__confirm-label">Indicar <strong>{choice.nick}</strong> abrindo com</span>
-              <AmountStepper value={amount} min={1} max={max} onChange={setAmount} disabled={busy} />
-              <button className="button primary" type="button" disabled={busy} onClick={() => onNominate(choice.id, amount)}>
-                <Hand size={17} aria-hidden="true" /> Indicar
-              </button>
-            </>
-          ) : <span className="auction-pool__confirm-label">Escolha um jogador da lista para colocar em leilão.</span>}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function NominationStage({ room, clock, find, viewer, actingId, busy, onAction, onProfile }) {
-  const team = room.teams.find(({ captainId }) => captainId === room.nominatorId);
-  const captain = find(room.nominatorId);
-  const name = teamName(team, captain);
-  const mine = actingId === room.nominatorId || viewer.role === 'organizer';
-  const ownTurn = actingId === room.nominatorId;
-  return (
-    <>
-      <div className="auction-nominate">
-        <div className="auction-nominate__who">
-          <TeamLogo team={team} className="auction-nominate__logo" fallback={<Avatar player={captain} className="auction-nominate__logo" />} />
-          <div>
-            <span>{ownTurn ? 'Sua vez' : 'Vez de indicar'}</span>
-            <h2>{ownTurn ? 'Escolha quem vai a leilão' : name}</h2>
-            <p>{ownTurn
-              ? `Seu time abre com o lance. Se o tempo acabar, indicamos alguém por 1 moeda.`
-              : viewer.role === 'organizer' ? `Você pode indicar por ${captain?.nick ?? 'este capitão'}.` : `${captain?.nick ?? 'O capitão'} está escolhendo. Planeje seus lances.`}</p>
-          </div>
-        </div>
-        <Clock clock={clock} label="Tempo para indicar" />
-      </div>
-      <PoolPicker key={room.nominatorId + ':' + room.history.length} room={room} find={find} canPick={mine && !room.paused} team={team} busy={busy}
-        onProfile={onProfile}
-        onNominate={(playerId, amount) => onAction({ type: 'nominate', captainId: room.nominatorId, playerId, amount })} />
-    </>
   );
 }
 
@@ -318,7 +224,7 @@ function BidPanel({ room, team, organizer, actingId, setActingId, busy, onBid, f
               {room.teams.map((entry) => <option key={entry.captainId} value={entry.captainId}>{teamName(entry, find(entry.captainId))}</option>)}
             </select>
           </label>
-        ) : <p aria-live="polite">{blocker || 'Cubra o lance para levar o jogador'}</p>}
+        ) : <p aria-live="polite">{blocker || (room.bid ? 'Cubra o lance para levar o jogador' : 'Abra o lance a partir de 1 moeda')}</p>}
         {team && <span><Coins size={15} aria-hidden="true" /> Saldo {team.balance} · máx. {Math.max(0, ceiling)}</span>}
       </div>
       {organizer && blocker && <p className="auction-bids__note">{blocker}</p>}
@@ -352,7 +258,10 @@ function LotStage({ room, clock, player, find, viewer, actingId, setActingId, bu
   const organizer = viewer.role === 'organizer';
   const team = room.teams.find(({ captainId }) => captainId === actingId);
   const leadingTeam = room.teams.find(({ captainId }) => captainId === room.bid?.captainId);
-  const nominatorTeam = room.teams.find(({ captainId }) => captainId === room.nominatedBy);
+  const fallback = noBidTeams(room);
+  const fallbackLabel = fallback.length === 1
+    ? 'Sem lance: vai por 1 moeda para ' + teamName(fallback[0], find(fallback[0].captainId))
+    : 'Sem lance: vai por 1 moeda para um dos times com mais saldo';
   const canBid = organizer || Boolean(team);
 
   function bid(amount) {
@@ -366,9 +275,7 @@ function LotStage({ room, clock, player, find, viewer, actingId, setActingId, bu
         <div className="auction-player">
           <div className="auction-player__portrait"><Avatar player={player} className="auction-player__avatar" /></div>
           <div className="auction-player__identity">
-            <span className="auction-player__nominated">
-              {room.autoNominated ? <><Zap size={13} aria-hidden="true" /> Indicação automática</> : <><Hand size={13} aria-hidden="true" /> Indicado por</>} {teamName(nominatorTeam, find(room.nominatedBy))}
-            </span>
+            <span className="auction-player__nominated"><Shuffle size={13} aria-hidden="true" /> Sorteado para o leilão</span>
             <h2 id="lot-heading">{player.nick}</h2>
             <LaneBadge lane={player.lane} fill={player.fill} />
             {player.riotId && <div className="auction-player__riot">
@@ -382,7 +289,7 @@ function LotStage({ room, clock, player, find, viewer, actingId, setActingId, bu
           <div key={room.bid?.amount} className="auction-price is-fresh" aria-live="polite" aria-atomic="true">
             <span><Coins size={15} aria-hidden="true" /> Maior lance</span>
             <strong>{numberLabel(room.bid?.amount ?? 0)}</strong>
-            <small>{leadingTeam ? teamName(leadingTeam, find(leadingTeam.captainId)) : '—'}</small>
+            <small>{leadingTeam ? teamName(leadingTeam, find(leadingTeam.captainId)) : fallbackLabel}</small>
           </div>
           <Clock clock={clock} />
         </div>
@@ -392,7 +299,7 @@ function LotStage({ room, clock, player, find, viewer, actingId, setActingId, bu
           busy={busy} onBid={bid} find={find} remaining={clock.remaining} />
       ) : (
         <p className="auction-stage__waiting" aria-live="polite">
-          {clock.remaining <= 0 ? 'Encerrando o lote…' : `${leadingTeam ? teamName(leadingTeam, find(leadingTeam.captainId)) : 'Ninguém'} lidera. Quem der mais leva quando o tempo acabar.`}
+          {clock.remaining <= 0 ? 'Encerrando o lote…' : leadingTeam ? `${teamName(leadingTeam, find(leadingTeam.captainId))} lidera. Quem der mais leva quando o tempo acabar.` : 'Ninguém deu lance ainda. ' + fallbackLabel + '.'}
         </p>
       )}
     </>
@@ -400,25 +307,22 @@ function LotStage({ room, clock, player, find, viewer, actingId, setActingId, bu
 }
 
 function TeamStrip({ room, find, actingId }) {
-  const order = room.nominationOrder?.length ? room.nominationOrder : room.teams.map(({ captainId }) => captainId);
-  const teams = order.map((id) => room.teams.find(({ captainId }) => captainId === id)).filter(Boolean);
+  const fallback = room.bid ? [] : noBidTeams(room).map(({ captainId }) => captainId);
   return (
     <section className="auction-turns" aria-labelledby="auction-order-heading">
       <header className="auction-turns__heading">
-        <h3 id="auction-order-heading">Ordem de indicação</h3>
-        <span><Shuffle size={14} aria-hidden="true" /> Sorteada no início</span>
+        <h3 id="auction-order-heading">Times</h3>
+        <span><Coins size={14} aria-hidden="true" /> Saldo e lance máximo</span>
       </header>
       <ol className="auction-turns__order auction-strip" aria-labelledby="auction-order-heading">
-        {teams.map((team, index) => {
+        {room.teams.map((team, index) => {
           const captain = find(team.captainId);
           const name = teamName(team, captain);
-          const nominating = room.phase === 'nominate' && team.captainId === room.nominatorId;
-          const leading = room.phase === 'bidding' && team.captainId === room.bid?.captainId;
+          const leading = team.captainId === room.bid?.captainId;
           const full = openSlots(team) === 0;
-          const state = nominating ? 'Indicando' : leading ? 'Maior lance' : full ? 'Completo' : `máx. ${maximumBid(team)}`;
+          const state = leading ? 'Maior lance' : full ? 'Completo' : `máx. ${maximumBid(team)}`;
           return (
-            <li key={team.captainId} className={'auction-turn' + (nominating || leading ? ' is-current' : '') + (full ? ' is-full' : '') + (team.captainId === actingId ? ' is-mine' : '')}
-              aria-current={nominating ? 'step' : undefined}>
+            <li key={team.captainId} className={'auction-turn' + (leading ? ' is-current' : '') + (full ? ' is-full' : '') + (team.captainId === actingId ? ' is-mine' : '') + (fallback.includes(team.captainId) ? ' is-fallback' : '')}>
               <span className="auction-turn__index" aria-hidden="true">{numberLabel(index + 1)}</span>
               <TeamLogo team={team} className="auction-turn__avatar" fallback={<Avatar player={captain} className="auction-turn__avatar" />} />
               <div className="auction-turn__copy">
@@ -446,12 +350,10 @@ function LiveStage({ room, clockOffset, find, viewer, onAction, onProfile, busy,
     <section className={'auction-stage' + (room.paused ? ' is-paused' : '')} aria-labelledby="lot-heading">
       <StageBar room={room} sound={sound} organizer={viewer.role === 'organizer'} onAction={onAction} busy={busy} />
       {room.paused && <p className="auction-paused" role="status"><Pause size={16} aria-hidden="true" /> Leilão pausado pelo organizador.</p>}
-      {room.phase === 'bidding' && player ? (
+      {player ? (
         <LotStage key={player.id} room={room} clock={clock} player={player} find={find} viewer={viewer} actingId={actingId}
           setActingId={setPicked} busy={busy} onAction={onAction} onProfile={onProfile} />
-      ) : (
-        <NominationStage room={room} clock={clock} find={find} viewer={viewer} actingId={actingId} busy={busy} onAction={onAction} onProfile={onProfile} />
-      )}
+      ) : <p className="auction-stage__waiting" aria-live="polite">Sorteando o próximo jogador…</p>}
       <TeamStrip room={room} find={find} actingId={actingId} />
     </section>
   );
@@ -469,7 +371,7 @@ function TeamsBoard({ room, find, onTeams }) {
           {room.teams.map((team) => {
             const captain = find(team.captainId);
             const name = teamName(team, captain);
-            const active = room.status === 'live' && (team.captainId === room.nominatorId || team.captainId === room.bid?.captainId);
+            const active = room.status === 'live' && team.captainId === room.bid?.captainId;
             const selected = team.players.length + 1;
             const missing = room.status === 'live' && openSlots(team) > 0 ? missingLanes(team, find) : [];
             return (
@@ -528,8 +430,7 @@ function Results({ room, find }) {
         <ul className="results-list auction-ledger__list">
           {[...room.history].reverse().map((entry, index) => {
             const detail = entry.assignment === 'lastTeam' ? 'Último time com vaga'
-              : entry.autoNominated ? 'Indicação automática'
-                : entry.nominatedBy && entry.nominatedBy !== entry.captainId ? 'Indicado por ' + teamName(teams.get(entry.nominatedBy), find(entry.nominatedBy)) : '';
+              : entry.assignment === 'noBid' ? 'Sem lance, foi para o time com mais saldo' : '';
             return (
               <li key={entry.playerId}>
                 <span className="auction-ledger__index" aria-hidden="true">{numberLabel(room.history.length - index)}</span>
