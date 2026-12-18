@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, ArrowRight, Check, ChevronDown, ChevronRight, Clock3, Coins, Crown, Gavel, Link2,
   Pause, Play, Radio, Shuffle, TimerReset, Trophy, Users, UserRoundPlus, Volume2, VolumeX,
 } from 'lucide-react';
-import { PACES, TEAM_SIZE, maximumBid, openSlots, paceOf } from '../server/auction-rules.mjs';
-import { lanes } from './lanes.jsx';
+import { PACES, TEAM_SIZE, draftPool, maximumBid, openSlots, paceOf } from '../server/auction-rules.mjs';
+import { LaneIcon, lanes } from './lanes.jsx';
 import { Avatar, LaneBadge, ProfileDialog } from './Roster.jsx';
 import { TeamLogo, teamName } from './TeamIdentity.jsx';
 import { useAuctionSound } from './useAuctionSound.js';
@@ -30,6 +30,17 @@ function missingLanes(team, find) {
   if (!team) return [];
   const covered = new Set([team.captainId, ...team.players.map(({ playerId }) => playerId)].map((id) => find(id)?.lane));
   return coreLanes.filter((lane) => !covered.has(lane));
+}
+
+// True when the team has no one yet for the lane this player mains.
+function needsLane(team, player, find) {
+  return Boolean(team && player && openSlots(team) > 0 && missingLanes(team, find).includes(player.lane));
+}
+
+const reserveHint = 'O lance máximo guarda 1 moeda para cada outra vaga que o time ainda precisa preencher.';
+
+function saleDetail(entry) {
+  return { random: 'sorteio', noBid: 'sem lance', lastTeam: 'última vaga' }[entry.assignment] ?? '';
 }
 
 function ownCaptainId(room, viewer) {
@@ -64,7 +75,7 @@ function useClock(room, clockOffset) {
 function Clock({ clock, label = 'Tempo restante' }) {
   const value = Math.ceil(clock.remaining / 1000);
   return (
-    <div className={'auction-clock' + (value <= 3 && !clock.paused ? ' is-urgent' : '') + (clock.paused ? ' is-paused' : '')} role="timer" aria-label={label}>
+    <div className={'auction-clock' + (value <= 5 && !clock.paused ? ' is-urgent' : '') + (clock.paused ? ' is-paused' : '')} role="timer" aria-label={label}>
       <span>{clock.paused ? <Pause size={15} aria-hidden="true" /> : <Clock3 size={15} aria-hidden="true" />} {clock.paused ? 'Pausado' : label}</span>
       <strong>{numberLabel(value)}<small> s</small></strong>
       <div className="auction-clock__track" aria-hidden="true" style={{ '--clock-progress': (clock.remaining / clock.total) * 100 + '%' }}><span /></div>
@@ -89,7 +100,7 @@ function StageBar({ room, sound, organizer, onAction, busy }) {
           <span className="auction-stagebar__progress-track" style={{ '--lot-progress': done / total * 100 + '%' }} aria-hidden="true"><span /></span>
         </div>
       )}
-      <div className="auction-stagebar__tools">
+      <div className={'auction-stagebar__tools' + (live && organizer ? ' has-controls' : '')}>
         {live && organizer && (
           <>
             <button className="auction-sound" type="button" disabled={busy || room.paused} onClick={() => onAction({ type: 'extendClock' })} title="Dar mais 15 segundos">
@@ -101,7 +112,7 @@ function StageBar({ room, sound, organizer, onAction, busy }) {
             </button>
           </>
         )}
-        <button className="auction-sound" type="button" aria-label="Som do leilão" aria-pressed={sound.enabled}
+        <button className="auction-sound auction-sound--toggle" type="button" aria-label="Som do leilão" aria-pressed={sound.enabled}
           disabled={!sound.available} title={!sound.available ? 'Som indisponível neste navegador' : undefined} onClick={sound.toggle}>
           <SoundIcon size={15} aria-hidden="true" /><span>Som <strong>{sound.enabled ? 'ativo' : 'mudo'}</strong></span>
         </button>
@@ -178,9 +189,9 @@ function Welcome({ room, viewer, onAdd, onRegister, onInvite, onTeams, onAction,
     { label: 'Moedas gastas', value: paid.reduce((total, entry) => total + entry.amount, 0) },
     { label: topNick ? 'Maior compra · ' + topNick : 'Maior compra', value: top?.amount ?? 0 },
   ] : [
-    { label: 'Jogadores', value: room.players.length },
-    { label: 'Capitães', value: room.teams.length },
-    { label: 'Vagas no draft', value: slots },
+    { label: 'Jogadores no leilão', value: count, warn: room.teams.length >= 2 && count > slots },
+    { label: 'Capitães', value: room.teams.length, warn: room.players.length > 0 && room.teams.length < 2 },
+    { label: count > slots && room.teams.length >= 2 ? `Vagas no draft · sobram ${count - slots}` : 'Vagas no draft', value: slots },
   ];
 
   const showSetup = organizer && ready && room.status === 'setup';
@@ -194,7 +205,7 @@ function Welcome({ room, viewer, onAdd, onRegister, onInvite, onTeams, onAction,
       </div>
       {showSetup && <SetupDeck room={room} onAction={onAction} busy={busy} />}
       <dl className="auction-welcome__figures">
-        {figures.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{numberLabel(value)}</dd></div>)}
+        {figures.map(({ label, value, warn }) => <div key={label} className={warn ? 'is-warn' : undefined}><dt>{label}</dt><dd>{numberLabel(value)}</dd></div>)}
       </dl>
     </section>
   );
@@ -209,25 +220,63 @@ function bidState(room, team) {
   return { blocker: '', ceiling, minimum };
 }
 
+// Lane icons for the captain's own team: covered, still missing, and the lane of the player on the block.
+function LaneNeeds({ team, player, find }) {
+  const missing = new Set(missingLanes(team, find));
+  return (
+    <span className="auction-needs" aria-label={missing.size ? 'Falta no seu time: ' + [...missing].map((lane) => lanes[lane]).join(', ') : 'Todas as lanes cobertas'}>
+      {coreLanes.map((lane) => (
+        <span key={lane} title={lanes[lane] + (missing.has(lane) ? ': falta' : ': coberta')}
+          className={'auction-needs__lane' + (missing.has(lane) ? ' is-missing' : ' is-covered') + (player?.lane === lane ? ' is-current' : '')}>
+          <LaneIcon lane={lane} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
 // Captains bid for their own team.
-function BidPanel({ room, team, busy, onBid, remaining }) {
+function BidPanel({ room, team, player, find, busy, onBid, remaining }) {
   const [custom, setCustom] = useState('');
+  const [outbid, setOutbid] = useState(false);
+  const wasLeading = useRef(false);
   const current = room.bid?.amount ?? 0;
   const { blocker, leading, ceiling, minimum } = bidState(room, team);
+  const leaderId = room.bid?.captainId;
+  const leader = room.teams.find(({ captainId }) => captainId === leaderId);
+
+  useEffect(() => {
+    if (leaderId === team.captainId) {
+      wasLeading.current = true;
+      setOutbid(false);
+    } else if (wasLeading.current && leaderId) {
+      wasLeading.current = false;
+      setOutbid(true);
+    }
+  }, [leaderId, team.captainId]);
+
+  const covered = outbid && !leading && leader;
+  const fits = needsLane(team, player, find);
   const message = leading ? 'Seu time tem o maior lance. Se ninguém cobrir, leva o jogador.'
     : blocker === 'Time completo' ? 'Seu time já está completo.'
       : blocker ? `O saldo não cobre este lance: seu máximo é ${coins(Math.max(0, ceiling))}.`
-        : room.bid ? 'Cubra o lance para levar o jogador' : 'Abra o lance a partir de 1 moeda';
+        : covered ? `Seu lance foi coberto: ${teamName(leader, find(leader.captainId))} ofereceu ${coins(current)}.`
+          : room.bid ? 'Cubra o lance para levar o jogador' : 'Abra o lance a partir de 1 moeda';
   const disabled = Boolean(blocker) || busy || remaining <= 0 || room.paused;
   const customValue = Number.parseInt(custom, 10);
   const customValid = Number.isInteger(customValue) && customValue >= minimum && customValue <= ceiling;
+  const name = teamName(team, find(team.captainId));
 
   return (
-    <div className={'auction-bids' + (leading ? ' is-leading' : '')}>
-      <div className="auction-bids__heading">
-        <p aria-live="polite">{message}</p>
-        <span><Coins size={15} aria-hidden="true" /> Saldo {team.balance} · máx. {Math.max(0, ceiling)}</span>
+    <div className={'auction-bids' + (leading ? ' is-leading' : '') + (covered ? ' is-outbid' : '')}>
+      <div className="auction-bids__team">
+        <TeamLogo team={team} className="auction-bids__logo" fallback={<Avatar player={find(team.captainId)} className="auction-bids__logo" />} />
+        <span className="auction-bids__name"><strong>{name}</strong><small>Seu time · {team.players.length + 1}/{TEAM_SIZE}</small></span>
+        {openSlots(team) > 0 && <LaneNeeds team={team} player={player} find={find} />}
+        {fits && <span className="auction-bids__fit"><LaneIcon lane={player.lane} /> Preenche {lanes[player.lane]}</span>}
+        <span className="auction-bids__wallet" title={reserveHint}><Coins size={15} aria-hidden="true" /> Saldo <strong>{team.balance}</strong> · máx. <strong>{Math.max(0, ceiling)}</strong></span>
       </div>
+      <p className="auction-bids__message" aria-live="polite">{message}</p>
       <div className="auction-bids__actions">
         <div className="auction-bids__quick" role="group" aria-label="Lances rápidos">
           {bidIncrements.map((step) => {
@@ -246,7 +295,7 @@ function BidPanel({ room, team, busy, onBid, remaining }) {
         </div>
         <form className="auction-bids__custom" onSubmit={(event) => { event.preventDefault(); if (customValid) { onBid(team, customValue); setCustom(''); } }}>
           <input type="number" inputMode="numeric" min={minimum} max={Math.max(minimum, ceiling)} placeholder={String(minimum)} value={custom}
-            disabled={disabled} onChange={(event) => setCustom(event.target.value)} aria-label="Valor do lance" />
+            disabled={disabled} onChange={(event) => setCustom(event.target.value)} aria-label={`Valor do lance, de ${minimum} a ${Math.max(minimum, ceiling)}`} />
           <button className="button secondary" type="submit" disabled={disabled || !customValid}><Gavel size={16} aria-hidden="true" /> Ofertar</button>
         </form>
       </div>
@@ -255,7 +304,7 @@ function BidPanel({ room, team, busy, onBid, remaining }) {
 }
 
 // The organizer can bid for any team in one click, e.g. for a captain on voice chat.
-function OrganizerBids({ room, find, ownId, busy, onBid, remaining }) {
+function OrganizerBids({ room, find, player, ownId, busy, onBid, remaining }) {
   const current = room.bid?.amount ?? 0;
   const teams = [...room.teams].sort((a, b) => Number(b.captainId === ownId) - Number(a.captainId === ownId));
   const closed = busy || remaining <= 0 || room.paused;
@@ -275,7 +324,8 @@ function OrganizerBids({ room, find, ownId, busy, onBid, remaining }) {
               <TeamLogo team={team} className="auction-org__logo" fallback={<Avatar player={captain} className="auction-org__logo" />} />
               <span className="auction-org__name">
                 <strong>{teamName(team, captain)}{team.captainId === ownId && <em> · seu time</em>}</strong>
-                <small>{blocker || `Saldo ${team.balance} · máx. ${ceiling}`}</small>
+                <small>{blocker || `Saldo ${team.balance} · máx. ${ceiling}`}
+                  {needsLane(team, player, find) && <span className="auction-need"><LaneIcon lane={player.lane} /> precisa de {lanes[player.lane]}</span>}</small>
               </span>
               <span className="auction-org__buttons" role="group" aria-label={'Lances por ' + teamName(team, captain)}>
                 {[1, 2, 5].map((step) => (
@@ -328,15 +378,20 @@ function LotStage({ room, clock, player, find, viewer, actingId, busy, onAction,
           <div key={room.bid?.amount} className="auction-price is-fresh" aria-live="polite" aria-atomic="true">
             <span><Coins size={15} aria-hidden="true" /> Maior lance</span>
             <strong>{numberLabel(room.bid?.amount ?? 0)}</strong>
-            <small>{leadingTeam ? teamName(leadingTeam, find(leadingTeam.captainId)) : fallbackLabel}</small>
+            {leadingTeam ? (
+              <span className="auction-price__leader">
+                <TeamLogo team={leadingTeam} className="auction-price__logo" fallback={<Avatar player={find(leadingTeam.captainId)} className="auction-price__logo" />} />
+                <small>{teamName(leadingTeam, find(leadingTeam.captainId))}</small>
+              </span>
+            ) : <small>{fallbackLabel}</small>}
           </div>
           <Clock clock={clock} />
         </div>
       </div>
       {organizer ? (
-        <OrganizerBids room={room} find={find} ownId={actingId} busy={busy} onBid={bid} remaining={clock.remaining} />
+        <OrganizerBids room={room} find={find} player={player} ownId={actingId} busy={busy} onBid={bid} remaining={clock.remaining} />
       ) : canBid ? (
-        <BidPanel room={room} team={team} busy={busy} onBid={bid} remaining={clock.remaining} />
+        <BidPanel room={room} team={team} player={player} find={find} busy={busy} onBid={bid} remaining={clock.remaining} />
       ) : (
         <p className="auction-stage__waiting" aria-live="polite">
           {clock.remaining <= 0 ? 'Encerrando o lote…' : leadingTeam ? `${teamName(leadingTeam, find(leadingTeam.captainId))} lidera. Quem der mais leva quando o tempo acabar.` : 'Ninguém deu lance ainda. ' + fallbackLabel + '.'}
@@ -348,6 +403,7 @@ function LotStage({ room, clock, player, find, viewer, actingId, busy, onAction,
 
 function TeamStrip({ room, find, actingId }) {
   const fallback = room.bid ? [] : noBidTeams(room).map(({ captainId }) => captainId);
+  const player = find(room.currentId);
   return (
     <section className="auction-turns" aria-labelledby="auction-order-heading">
       <header className="auction-turns__heading">
@@ -361,14 +417,16 @@ function TeamStrip({ room, find, actingId }) {
           const leading = team.captainId === room.bid?.captainId;
           const full = openSlots(team) === 0;
           const state = leading ? 'Maior lance' : full ? 'Completo' : `máx. ${maximumBid(team)}`;
+          const needs = needsLane(team, player, find);
           return (
-            <li key={team.captainId} className={'auction-turn' + (leading ? ' is-current' : '') + (full ? ' is-full' : '') + (team.captainId === actingId ? ' is-mine' : '') + (fallback.includes(team.captainId) ? ' is-fallback' : '')}>
+            <li key={team.captainId} className={'auction-turn' + (needs ? ' has-need' : '') + (leading ? ' is-current' : '') + (full ? ' is-full' : '') + (team.captainId === actingId ? ' is-mine' : '') + (fallback.includes(team.captainId) ? ' is-fallback' : '')}>
               <span className="auction-turn__index" aria-hidden="true">{numberLabel(index + 1)}</span>
               <TeamLogo team={team} className="auction-turn__avatar" fallback={<Avatar player={captain} className="auction-turn__avatar" />} />
               <div className="auction-turn__copy">
-                <strong title={name}>{name}</strong>
+                <strong title={name}>{name}{team.captainId === actingId && <em> · você</em>}</strong>
                 <span>{coins(team.balance)} · {state}</span>
               </div>
+              {needs && <span className="auction-strip__need" title={'Precisa de ' + lanes[player.lane]}><LaneIcon lane={player.lane} /><span className="visually-hidden">Precisa de {lanes[player.lane]}</span></span>}
               <span className="auction-strip__slots" aria-label={`${team.players.length + 1} de ${TEAM_SIZE} jogadores`}>
                 {Array.from({ length: TEAM_SIZE }, (_, slot) => <i key={slot} data-filled={slot <= team.players.length} />)}
               </span>
@@ -376,6 +434,79 @@ function TeamStrip({ room, find, actingId }) {
           );
         })}
       </ol>
+    </section>
+  );
+}
+
+// The most recent sale; it flashes for a few seconds when a lot closes.
+function LastSale({ room, find }) {
+  const count = room.history.length;
+  const seen = useRef(count);
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => {
+    if (count <= seen.current) return undefined;
+    seen.current = count;
+    setFresh(true);
+    const timer = setTimeout(() => setFresh(false), 5000);
+    return () => clearTimeout(timer);
+  }, [count]);
+
+  const entry = room.history.at(-1);
+  if (!entry) return null;
+  const player = find(entry.playerId);
+  const team = room.teams.find(({ captainId }) => captainId === entry.captainId);
+  const detail = saleDetail(entry);
+  return (
+    <p className={'auction-lastsale' + (fresh ? ' is-fresh' : '')} role="status">
+      <span className="auction-lastsale__label">{fresh ? <><Check size={14} aria-hidden="true" /> Vendido</> : 'Último'}</span>
+      <Avatar player={player} className="auction-lastsale__avatar" />
+      <strong>{player?.nick}</strong>
+      {team ? (
+        <>
+          <ArrowRight size={14} aria-hidden="true" className="auction-lastsale__arrow" />
+          <TeamLogo team={team} className="auction-lastsale__avatar" fallback={<Avatar player={find(team.captainId)} className="auction-lastsale__avatar" />} />
+          <strong>{teamName(team, find(team.captainId))}</strong>
+          <span className="auction-lastsale__price">{entry.assignment === 'random' ? <><Shuffle size={13} aria-hidden="true" /> sorteio</> : coins(entry.amount)}</span>
+          {detail && entry.assignment !== 'random' && <em>{detail}</em>}
+        </>
+      ) : <em>ficou sem time</em>}
+    </p>
+  );
+}
+
+// Players still waiting for their lot, grouped by lane. The draw order stays secret.
+function Pool({ room, find }) {
+  const pool = draftPool(room).sort((a, b) => Object.keys(lanes).indexOf(a.lane) - Object.keys(lanes).indexOf(b.lane) || a.nick.localeCompare(b.nick));
+  const current = find(room.currentId);
+  return (
+    <section className="auction-pool" aria-labelledby="auction-pool-heading">
+      <div className="auction-rail-heading">
+        <h2 id="auction-pool-heading"><Users size={17} aria-hidden="true" /> Na fila</h2>
+        <span className="auction-ledger__total">{numberLabel(pool.length)}</span>
+      </div>
+      {pool.length ? (
+        <>
+          <ul className="auction-pool__lanes" aria-label="Jogadores na fila por lane">
+            {coreLanes.map((lane) => {
+              const total = pool.filter((player) => player.lane === lane).length;
+              return (
+                <li key={lane} className={total ? undefined : 'is-empty'} title={lanes[lane]}>
+                  <LaneIcon lane={lane} /><strong>{total}</strong><span className="visually-hidden"> {lanes[lane]}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <ul className="auction-pool__list">
+            {pool.map((player) => (
+              <li key={player.id}>
+                <Avatar player={player} />
+                <strong>{player.nick}</strong>
+                <LaneBadge lane={player.lane} fill={player.fill} />
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : <p className="auction-ledger__empty">{current ? `${current.nick} é o último jogador do leilão.` : 'Ninguém mais na fila.'}</p>}
     </section>
   );
 }
@@ -388,6 +519,7 @@ function LiveStage({ room, clockOffset, find, viewer, onAction, onProfile, busy,
     <section className={'auction-stage' + (room.paused ? ' is-paused' : '')} aria-labelledby="lot-heading">
       <StageBar room={room} sound={sound} organizer={viewer.role === 'organizer'} onAction={onAction} busy={busy} />
       {room.paused && <p className="auction-paused" role="status"><Pause size={16} aria-hidden="true" /> Leilão pausado pelo organizador.</p>}
+      <LastSale room={room} find={find} />
       {player ? (
         <LotStage key={player.id} room={room} clock={clock} player={player} find={find} viewer={viewer} actingId={actingId}
           busy={busy} onAction={onAction} onProfile={onProfile} />
@@ -467,8 +599,7 @@ function Results({ room, find }) {
       {room.history.length ? (
         <ul className="results-list auction-ledger__list">
           {[...room.history].reverse().map((entry, index) => {
-            const detail = entry.assignment === 'lastTeam' ? 'último time com vaga'
-              : entry.assignment === 'noBid' ? 'sem lance' : '';
+            const detail = entry.assignment === 'random' ? '' : saleDetail(entry);
             return (
               <li key={entry.playerId}>
                 <span className="auction-ledger__index" aria-hidden="true">{numberLabel(room.history.length - index)}</span>
@@ -505,6 +636,7 @@ export function Auction({ room, clockOffset = 0, viewer, token, sessionToken, on
         <Welcome room={room} viewer={viewer} onAdd={onAdd} onRegister={onRegister} onInvite={onInvite} onTeams={onTeams} onAction={onAction} busy={busy} sound={sound} />}
       <aside className="auction-floor__side" aria-label="Times e compras">
         <TeamsBoard room={room} find={find} onTeams={onTeams} />
+        {live && <Pool room={room} find={find} />}
         <Results room={room} find={find} />
       </aside>
       {profile && <ProfileDialog roomId={room.id} player={profile} token={token} sessionToken={sessionToken}
