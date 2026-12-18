@@ -1,0 +1,66 @@
+/* Invite dialog: room code, link with share actions, captain links */
+.invite-code {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 12px;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--arena-line, #2b4a7a);
+  border-radius: var(--radius);
+  background: radial-gradient(ellipse at 15% 120%, #23498099, transparent 60%), var(--arena, #0d1f42);
+  color: #f3f8ff;
+}
+.invite-code__value { display: grid; gap: 4px; min-width: 0; }
+.invite-code__value > span { color: #a9c2e6; font: 700 .66rem var(--mono, ui-monospace); letter-spacing: .12em; text-transform: uppercase; }
+.invite-code__value > strong { font: 700 clamp(34px, 9vw, 44px)/1 var(--mono, ui-monospace); letter-spacing: .06em; white-space: nowrap; }
+.invite-code__access {
+  display: inline-flex; align-items: center; gap: 5px; justify-self: start; grid-column: 1;
+  padding: 3px 8px; border: 1px solid #8a7a3a; border-radius: 4px; background: #3b331566; color: #ffe29a; font-size: .7rem; font-weight: 800;
+}
+.invite-code__access.is-open { border-color: #4f9a72; background: #143a2a99; color: #c9f2da; }
+.invite-code .button { grid-column: 2; grid-row: 1 / span 2; align-self: center; border-color: #6388bd; background: #18365e; color: #e6f1ff; }
+.invite-code .button:hover:not(:disabled) { border-color: #d3e5ff; background: #dbe8ff; color: #0e2854; }
+
+.invite-link { display: grid; gap: 9px; padding: 12px 0; border-top: 1px solid var(--border); }
+.invite-link__head { display: flex; align-items: flex-start; gap: 9px; }
+.invite-link__head > svg { flex: none; margin-top: 2px; color: var(--accent); }
+.invite-link__head strong, .invite-link__head small { display: block; }
+.invite-link__head strong { font-size: 13px; }
+.invite-link__head small { color: var(--muted); font-size: 11.5px; }
+.invite-link__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.invite-link__url {
+  min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--surface-deep); color: var(--muted); font: 600 12px var(--mono, ui-monospace); text-overflow: ellipsis;
+}
+.invite-link__url:focus { color: var(--text); }
+.invite-share { display: flex; flex-wrap: wrap; gap: 6px; }
+.invite-share > * { flex: 1 1 0; justify-content: center; white-space: nowrap; }
+
+.button.is-copied, .button.is-copied:hover:not(:disabled) { border-color: #2f8a5b; background: #e3f5eb; color: #17603c; }
+.invite-code .button.is-copied { border-color: #6fcf97; background: #d5f5e1; color: #0b2a1b; }
+
+.invite-captains { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+.invite-captains h3 { display: flex; align-items: center; gap: 6px; margin: 0; font: 800 18px/1 var(--display); text-transform: uppercase; }
+.invite-captains h3 svg { color: var(--accent); }
+.invite-captains > p { color: var(--muted); font-size: 12px; }
+.invite-captains ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.invite-captains li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: 52px; }
+.invite-captains li + li { border-top: 1px solid var(--border); }
+.invite-captains .roster-avatar { width: 32px; height: 32px; }
+.invite-captains strong { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+
+.invite-manual { margin-top: 10px; }
+.invite-manual textarea {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); font: 500 12px/1.4 var(--mono, ui-monospace); resize: none;
+}
+.invite-count { display: flex; align-items: center; gap: 7px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; font-weight: 700; }
+.invite-count svg { color: var(--accent); }
+
+@media (max-width: 420px) {
+  .invite-code { grid-template-columns: minmax(0, 1fr); }
+  .invite-code .button { grid-column: 1; grid-row: auto; width: 100%; justify-content: center; }
+  .invite-link__row { grid-template-columns: minmax(0, 1fr); }
+  .invite-link__row .button { justify-content: center; }
+}
